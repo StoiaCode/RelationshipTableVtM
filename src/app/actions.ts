@@ -5,7 +5,8 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAdmin, requireAnyAdmin, requireUser, type CurrentUser } from "@/lib/auth";
 import { canEditCharacter, canManageCharacter, isAdminOfCharacter, isCurrentIn, isSectAdmin } from "@/lib/perms";
-import { currentMonthKey, ensureMonth, MONTH_KEY_RE } from "@/lib/months";
+import { currentMonthKey, ensureMonth, isCurrentMonth, MONTH_KEY_RE } from "@/lib/months";
+import { shareSect } from "@/lib/cross";
 import { exclusionConflict, slugify } from "@/lib/sects";
 import { cleanFontName } from "@/lib/fonts";
 import { contrastText, normalizeHex } from "@/lib/colors";
@@ -132,6 +133,104 @@ export async function saveFactionEntry(input: {
         await tx.factionEntryType.createMany({ data: typeIds.map((typeId) => ({ entryId: entry.id, typeId })) });
     });
   }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+// ---------- cross-sect opinions ----------
+
+/** Taking part in the cross-sect tables. Turning it off hides everything, deletes nothing. */
+export async function setCrossOptIn(characterId: string, on: boolean): Promise<Result> {
+  const user = await requireUser();
+  const ch = await db.character.findUnique({ where: { id: characterId } });
+  if (!ch) return { ok: false, error: "Character not found" };
+  if (!canManageCharacter(user, ch)) return { ok: false, error: "You can't change this character" };
+  if (on && !ch.sectId) return { ok: false, error: `${ch.name} needs a sect first` };
+  await db.character.update({ where: { id: ch.id }, data: { crossOptIn: !!on } });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const crossSelect = {
+  id: true,
+  name: true,
+  ownerId: true,
+  sectId: true,
+  secondSectId: true,
+  crossOptIn: true,
+} as const;
+
+/** Whether a character plays this month in one of the sects they are in now. */
+async function playsIn(monthKey: string, c: { id: string; sectId: string | null; secondSectId: string | null }) {
+  const parts = await db.participation.findMany({ where: { monthKey, characterId: c.id }, select: { sectId: true } });
+  return parts.some((p) => isCurrentIn(c, p.sectId));
+}
+
+export async function saveCrossEntry(input: {
+  monthKey: string;
+  fromId: string;
+  toId: string;
+  text: string;
+  typeIds: string[];
+}): Promise<Result> {
+  const user = await requireUser();
+  const { monthKey, fromId, toId } = input;
+  if (!MONTH_KEY_RE.test(monthKey) || !(await db.month.findUnique({ where: { key: monthKey } })))
+    return { ok: false, error: "Bad month" };
+  if (fromId === toId) return { ok: false, error: "Not about themself" };
+  const [from, to] = await Promise.all([
+    db.character.findUnique({ where: { id: fromId }, select: crossSelect }),
+    db.character.findUnique({ where: { id: toId }, select: crossSelect }),
+  ]);
+  if (!from || !to) return { ok: false, error: "Character not found" };
+  // the player in the current month; admins of the writer's sect (moderation) in any month
+  if (!isAdminOfCharacter(user, from) && !(from.ownerId === user.id && isCurrentMonth(monthKey)))
+    return { ok: false, error: "You can't edit this character here" };
+  if (!from.crossOptIn) return { ok: false, error: `Cross-sect opinions are off for ${from.name}` };
+  if (!to.crossOptIn) return { ok: false, error: `${to.name} doesn't take part in cross-sect opinions` };
+  if (!from.sectId || !to.sectId) return { ok: false, error: "Both characters must be in a sect" };
+  if (shareSect(from, to)) return { ok: false, error: `${to.name} is in a sect with ${from.name}: that goes in the sect's own table` };
+  if (!(await playsIn(monthKey, from)) || !(await playsIn(monthKey, to)))
+    return { ok: false, error: "Both characters must be playing this month" };
+
+  const text = String(input.text ?? "").slice(0, MAX_TEXT);
+  const typeIds = await validTypeIds(input.typeIds);
+  const where = { monthKey_fromId_toId: { monthKey, fromId, toId } };
+  if (!text.trim() && typeIds.length === 0) {
+    await db.crossEntry.deleteMany({ where: { monthKey, fromId, toId } });
+  } else {
+    await db.$transaction(async (tx) => {
+      const before = await tx.crossEntry.findUnique({ where, include: { types: true } });
+      // a revealed opinion that changes is hidden again: its player revealed what it said before
+      const same =
+        !!before &&
+        before.text === text &&
+        before.types.map((t) => t.typeId).sort().join() === [...typeIds].sort().join();
+      const entry = await tx.crossEntry.upsert({
+        where,
+        create: { monthKey, fromId, toId, text },
+        update: { text, revealed: same ? before!.revealed : false },
+      });
+      await tx.crossEntryType.deleteMany({ where: { entryId: entry.id } });
+      if (typeIds.length) await tx.crossEntryType.createMany({ data: typeIds.map((typeId) => ({ entryId: entry.id, typeId })) });
+    });
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** The player of the character an opinion is about lets (or stops letting) everyone who sees the cell read it. */
+export async function revealCrossEntry(input: { monthKey: string; fromId: string; toId: string; revealed: boolean }): Promise<Result> {
+  const user = await requireUser();
+  const { monthKey, fromId, toId } = input;
+  if (!MONTH_KEY_RE.test(monthKey)) return { ok: false, error: "Bad month" };
+  const entry = await db.crossEntry.findUnique({
+    where: { monthKey_fromId_toId: { monthKey, fromId, toId } },
+    include: { to: { select: { ownerId: true, name: true } } },
+  });
+  if (!entry) return { ok: false, error: "That opinion is gone" };
+  if (entry.to.ownerId !== user.id && !user.isAdmin) return { ok: false, error: `Only ${entry.to.name}'s player can do that` };
+  await db.crossEntry.update({ where: { id: entry.id }, data: { revealed: !!input.revealed } });
   revalidatePath("/", "layout");
   return { ok: true };
 }

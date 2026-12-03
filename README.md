@@ -26,6 +26,12 @@ think of everyone else, and every month is kept as its own snapshot.
 - **Stats page** per sect and month: positive vs negative feelings in the table, most loved / most hated / most loving /
   biggest hater, who got each relationship type most often, and which sect the members like and hate most (from the
   sect views). Admins set each relationship type's tone (positive, neutral, negative) on the Admin page.
+- **Cross-sect opinions** (opt-in per character): a character that takes part can write about characters of other
+  sects that take part too, never about their own sect. They show up in the *Cross-sect* tables once they have written
+  something themself. Each sect only sees the opinions by or about its own characters, and only the two players (and
+  admins of the writer) can read an opinion; everyone else sees a crossed-out cell until the player of the character
+  it is about reveals it. Opting out or sharing a sect later hides the opinions without deleting them. They carry
+  over month by month and don't count for the Stats page.
 
 Stack: Next.js 15, PostgreSQL 17 and Prisma, all in Docker Compose.
 

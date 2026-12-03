@@ -15,6 +15,11 @@ import { StyleEditor } from "@/components/StyleEditor";
 import { CharacterStats } from "@/components/CharacterStats";
 import { characterStats } from "@/lib/stats";
 import { updateCharacter } from "@/app/actions";
+import { crossLite, crossMonth, sectLabel, seesCross, shareSect, type CrossChar, type CrossMonth } from "@/lib/cross";
+import { searchText } from "@/lib/search";
+import { CollapsibleSect, SearchScope } from "@/components/ListSearch";
+import { CrossOptInToggle, CrossRevealButton } from "@/components/CrossToggles";
+import type { EntryLite, RelType } from "@/lib/data";
 
 export default async function CharacterPage({
   params,
@@ -34,6 +39,7 @@ export default async function CharacterPage({
     select: {
       ...nameSelect,
       playerHint: true,
+      crossOptIn: true,
       owner: { select: { displayName: true } },
       memberships: { where: { sectId: sect.id }, select: { sectId: true } },
     },
@@ -64,6 +70,29 @@ export default async function CharacterPage({
           .map((s) => s.name)
           .join(" and ")
       : "";
+  // cross-sect opinions: only for players who take part (or admins), and not in a sect the character left
+  const crossShown = playing && !left && (await seesCross(user, sect.id));
+  const x: CrossMonth | null = crossShown ? await crossMonth(monthKey) : null;
+  const sectName = new Map(sects.map((s) => [s.id, s.name]));
+  const sectOrder = new Map(sects.map((s, i) => [s.id, i]));
+  const inCross = !!x && ch.crossOptIn && x.byId.has(ch.id);
+  const crossActive = !!x && x.active.has(ch.id);
+  // what this character thinks of other sects' characters: everyone they could write about when editing,
+  // otherwise the opinions that show
+  const crossOut: { o: CrossChar; e?: EntryLite }[] = !x
+    ? []
+    : editable && inCross
+      ? x.open
+          .filter((o) => o.id !== ch.id && !shareSect(o, ch))
+          .map((o) => {
+            const e = x.valid.find((v) => v.fromId === ch.id && v.toId === o.id);
+            return { o, e: e && crossLite(user, e, x.byId) };
+          })
+      : x.shown.filter((e) => e.fromId === ch.id).map((e) => ({ o: x.byId.get(e.toId)!, e: crossLite(user, e, x.byId) }));
+  const crossGroups = groupBySect(crossOut, sectName, sectOrder);
+  const crossIn = x ? x.shown.filter((e) => e.toId === ch.id) : [];
+  const mayReveal = ch.ownerId === user.id || user.isAdmin;
+  const ownTexts = others.map((o) => searchText(o.name));
   const style = {
     name: ch.name,
     nameFont: ch.nameFont,
@@ -140,30 +169,84 @@ export default async function CharacterPage({
           </div>
 
           <h2>What they think of others</h2>
-          {others.length === 0 && <p className="muted">Nobody else is playing this month.</p>}
-          {others.map((o) => (
-            <div className="entry" key={o.id} id={`to-${o.id}`}>
-              <div className="who stack">
-                <Link prefetch={false} href={`${base}/c/${o.id}?m=${monthKey}`}>
-                  <CharacterName c={o} scale={0.8} maxPx={26} />
-                </Link>
-                <div className="small">
-                  <Link prefetch={false} href={`${base}/history?from=${ch.id}&to=${o.id}`}>history</Link>
-                </div>
-              </div>
-              {editable ? (
-                <EntryEditor
-                  sectId={sect.id}
-                  monthKey={monthKey}
-                  target={{ kind: "character", fromId: ch.id, toId: o.id }}
-                  initial={entries[`${ch.id}|${o.id}`]}
-                  types={types}
-                />
-              ) : (
-                <EntryView e={entries[`${ch.id}|${o.id}`]} typeById={typeById} />
-              )}
+          {canManageCharacter(user, ch) && !left && (
+            <div className="notice row cross-optin">
+              <span className="small">
+                {ch.crossOptIn ? (
+                  <>
+                    {ch.name} takes part in cross-sect opinions
+                    {x && !crossActive && ". They show up in the cross-sect tables once they have written about someone of another sect"}.
+                  </>
+                ) : (
+                  <>
+                    Cross-sect opinions are off for {ch.name}. Turned on, {ch.name} can write about characters of other sects that take
+                    part, and they about {ch.name}; those sects then see {ch.name}&apos;s name and sect.
+                  </>
+                )}
+              </span>
+              <span className="spacer" />
+              <CrossOptInToggle characterId={ch.id} name={ch.name} on={ch.crossOptIn} />
             </div>
-          ))}
+          )}
+          <SearchScope
+            placeholder="Search characters"
+            texts={[...ownTexts, ...crossGroups.flatMap((g) => g.items.map((i) => searchText(i.o.name)))]}
+          >
+            <CollapsibleSect storageKey={`char-own-${sect.id}`} title={sect.name} texts={ownTexts}>
+              {others.length === 0 && <p className="muted">Nobody else is playing this month.</p>}
+              {others.map((o) => (
+                <div className="entry" key={o.id} id={`to-${o.id}`} data-search={searchText(o.name)}>
+                  <div className="who stack">
+                    <Link prefetch={false} href={`${base}/c/${o.id}?m=${monthKey}`}>
+                      <CharacterName c={o} scale={0.8} maxPx={26} />
+                    </Link>
+                    <div className="small">
+                      <Link prefetch={false} href={`${base}/history?from=${ch.id}&to=${o.id}`}>history</Link>
+                    </div>
+                  </div>
+                  {editable ? (
+                    <EntryEditor
+                      sectId={sect.id}
+                      monthKey={monthKey}
+                      target={{ kind: "character", fromId: ch.id, toId: o.id }}
+                      initial={entries[`${ch.id}|${o.id}`]}
+                      types={types}
+                    />
+                  ) : (
+                    <EntryView e={entries[`${ch.id}|${o.id}`]} typeById={typeById} />
+                  )}
+                </div>
+              ))}
+            </CollapsibleSect>
+            {crossGroups.map((g) => (
+              <CollapsibleSect
+                key={g.key}
+                storageKey={`char-cross-${g.key}`}
+                title={
+                  <>
+                    {g.label} <span className="small muted">other sect</span>
+                  </>
+                }
+                texts={g.items.map((i) => searchText(i.o.name))}
+              >
+                {g.items.map(({ o, e }) => (
+                  <div className="entry" key={o.id} id={`x-${o.id}`} data-search={searchText(o.name)}>
+                    <div className="who stack">
+                      <CharacterName c={o} scale={0.8} maxPx={26} />
+                      {editable && inCross && !x!.active.has(o.id) && (
+                        <div className="small muted">Not in the tables until they write something themself.</div>
+                      )}
+                    </div>
+                    {editable && inCross ? (
+                      <EntryEditor sectId={sect.id} monthKey={monthKey} target={{ kind: "cross", fromId: ch.id, toId: o.id }} initial={e} types={types} />
+                    ) : (
+                      <CrossEntryView e={e} about={o.name} typeById={typeById} />
+                    )}
+                  </div>
+                ))}
+              </CollapsibleSect>
+            ))}
+          </SearchScope>
 
           <h2>On the sects</h2>
           {sects.map((f) => (
@@ -200,10 +283,67 @@ export default async function CharacterPage({
               </div>
             );
           })}
-          {!others.some((o) => entries[`${o.id}|${ch.id}`]) && <p className="muted">Nobody has written about them yet.</p>}
+          {!others.some((o) => entries[`${o.id}|${ch.id}`]) && (
+            <p className="muted">Nobody {crossIn.length > 0 ? `in ${sect.name} ` : ""}has written about them yet.</p>
+          )}
+
+          {crossIn.length > 0 && (
+            <>
+              <h3>From other sects</h3>
+              {crossIn.map((r) => {
+                const o = x!.byId.get(r.fromId)!;
+                return (
+                  <div className="entry" key={o.id}>
+                    <div className="who stack">
+                      <CharacterName c={o} scale={0.8} maxPx={26} />
+                      <div className="small muted">{sectLabel(o, sectName)}</div>
+                    </div>
+                    <div className="stack">
+                      <CrossEntryView e={crossLite(user, r, x!.byId)} about={ch.name} typeById={typeById} />
+                      {mayReveal && (
+                        <div className="row">
+                          <CrossRevealButton monthKey={monthKey} fromId={r.fromId} toId={r.toId} revealed={r.revealed} />
+                          <span className="small muted">
+                            {r.revealed
+                              ? "Everyone who sees this cell can read it."
+                              : "Only you and its writer's player can read it; others see that there is an opinion."}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          )}
         </>
       )}
 
     </main>
   );
+}
+
+/** A cross-sect opinion for someone who can't edit it: hidden ones only say that there is one. */
+function CrossEntryView({ e, about, typeById }: { e?: EntryLite; about: string; typeById: Map<string, RelType> }) {
+  if (e?.hidden)
+    return <p className="muted masked-note">Has an opinion about {about}. It stays hidden until {about}&apos;s player reveals it.</p>;
+  return (
+    <div className="stack">
+      {e?.revealed && <span className="small muted">Revealed by {about}&apos;s player.</span>}
+      <EntryView e={e} typeById={typeById} />
+    </div>
+  );
+}
+
+/** Characters of other sects, grouped by their sect (or pair of sects), in the sects' order. */
+function groupBySect<T extends { o: CrossChar }>(items: T[], sectName: Map<string, string>, sectOrder: Map<string, number>) {
+  const groups = new Map<string, { key: string; label: string; rank: number; items: T[] }>();
+  for (const it of items) {
+    const ids = [it.o.sectId, it.o.secondSectId].filter((id): id is string => !!id);
+    const key = ids.join("+");
+    const g = groups.get(key) ?? { key, label: sectLabel(it.o, sectName), rank: Math.min(...ids.map((id) => sectOrder.get(id) ?? 99)) * 100 + ids.length, items: [] };
+    g.items.push(it);
+    groups.set(key, g);
+  }
+  return [...groups.values()].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label));
 }

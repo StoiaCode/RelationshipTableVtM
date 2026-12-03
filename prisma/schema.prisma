@@ -71,6 +71,9 @@ model Character {
   nameColor  String?
   nameBg     String?
 
+  // shown in the cross-sect tables, and can write about characters of other sects there
+  crossOptIn Boolean @default(false)
+
   createdAt DateTime @default(now())
 
   participations Participation[]
@@ -78,6 +81,8 @@ model Character {
   entriesTo      Entry[]          @relation("EntryTo")
   factionEntries FactionEntry[]
   memberships    SectMembership[]
+  crossFrom      CrossEntry[]     @relation("CrossFrom")
+  crossTo        CrossEntry[]     @relation("CrossTo")
 }
 
 /// Whether a relation type counts as a positive or negative feeling on the Stats page.
@@ -98,6 +103,7 @@ model RelationType {
 
   entries        EntryType[]
   factionEntries FactionEntryType[]
+  crossEntries   CrossEntryType[]
 }
 
 /// A sect. Each sect has its own relations table, sect page, history, spreadsheet, title and accent colour.
@@ -162,6 +168,7 @@ model Month {
   participations Participation[]
   entries        Entry[]
   factionEntries FactionEntry[]
+  crossEntries   CrossEntry[]
 }
 
 model Participation {
@@ -229,6 +236,36 @@ model FactionEntry {
 model FactionEntryType {
   entryId String
   entry   FactionEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  typeId  String
+  type    RelationType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, typeId])
+}
+
+/// What `from` thinks of `to`, a character of another sect, in a month. Not tied to a sect: whether it
+/// shows (both opted in, no sect in common, `to` has written something too) is worked out from where the
+/// characters are now, so an entry that stops qualifying is hidden, not deleted, and comes back if it does again.
+model CrossEntry {
+  id        String           @id @default(cuid())
+  monthKey  String
+  month     Month            @relation(fields: [monthKey], references: [key], onDelete: Cascade)
+  fromId    String
+  from      Character        @relation("CrossFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId      String
+  to        Character        @relation("CrossTo", fields: [toId], references: [id], onDelete: Cascade)
+  text      String           @default("")
+  // `to`'s player lets everyone who sees the cell read it; otherwise only the two players (and admins) can
+  revealed  Boolean          @default(false)
+  types     CrossEntryType[]
+  updatedAt DateTime         @updatedAt
+
+  @@unique([monthKey, fromId, toId])
+  @@index([monthKey])
+}
+
+model CrossEntryType {
+  entryId String
+  entry   CrossEntry   @relation(fields: [entryId], references: [id], onDelete: Cascade)
   typeId  String
   type    RelationType @relation(fields: [typeId], references: [id], onDelete: Cascade)
 

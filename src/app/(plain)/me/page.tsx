@@ -9,6 +9,7 @@ import { ParticipationToggle } from "@/components/ParticipationToggle";
 import { StyleEditor } from "@/components/StyleEditor";
 import { addSecondSect, changeSect, createCharacter, leaveSect, setKind } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+import { CrossOptInToggle } from "@/components/CrossToggles";
 
 const KINDS = [
   { value: "KINDRED", label: "Kindred" },
@@ -94,6 +95,17 @@ export default async function MyCharactersPage() {
                 );
               })}
 
+              {mine.length > 0 && (
+                <div className="row my-sect">
+                  <span className="sect-name">Cross-sect opinions</span>
+                  <span className="muted small">
+                    {c.crossOptIn ? "On: in the cross-sect tables once they have written something" : "Off"}
+                  </span>
+                  <span className="spacer" />
+                  <CrossOptInToggle characterId={c.id} name={c.name} on={c.crossOptIn} />
+                </div>
+              )}
+
               {mine.length < 2 && others.length > 0 && (
                 <div className="row">
                   <ActionForm action={changeSect} className="row" key={`move-${c.sectId ?? "none"}`}>
@@ -141,6 +153,14 @@ export default async function MyCharactersPage() {
           Changing sect moves the character to the new sect&apos;s table. The old sect still lists them as before and isn&apos;t told they
           left; you won&apos;t see that sect any more unless you have another character there. Ghouls and mortals can be around two sects
           at once, with their own entries in each table; Kindred are in one.
+        </p>
+      )}
+      {chars.length > 0 && (
+        <p className="small muted">
+          Cross-sect opinions are opt-in, per character. A character that takes part can write about characters of other sects that take
+          part too (never about their own sect), on their character page. They show up in the Cross-sect tables once they have written
+          something. Each sect only sees the opinions by or about its own characters, and only the two players can read an opinion until
+          the player of the character it is about reveals it. Turning it off hides everything; nothing is deleted.
         </p>
       )}
 

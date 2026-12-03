@@ -42,7 +42,15 @@ export const toGridRow = ({ sectId: _sectId, secondSectId: _second, ...row }: Ch
 
 export type Tone = "POSITIVE" | "NEUTRAL" | "NEGATIVE";
 export type RelType = { id: string; name: string; color: string; textColor: string; archived: boolean; tone: Tone };
-export type EntryLite = { text: string; typeIds: string[]; legacyColor: string | null };
+export type EntryLite = {
+  text: string;
+  typeIds: string[];
+  legacyColor: string | null;
+  /** cross-sect: there is an opinion, but this viewer may not read it (text and types are left out) */
+  hidden?: boolean;
+  /** cross-sect: the player of the character it is about has let everyone who sees the cell read it */
+  revealed?: boolean;
+};
 
 export async function getRelationTypes(): Promise<RelType[]> {
   return db.relationType.findMany({

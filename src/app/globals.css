@@ -290,3 +290,10 @@ table.admin-chars td { overflow-wrap: anywhere; }
 .fold-btn:disabled { cursor: default; opacity: 1; }
 .fold-arrow { display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
 .fold-arrow.open { transform: rotate(90deg); }
+
+/* Cross-sect opinions */
+table.rel td.masked { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,.08) 6px 7px); position: relative; cursor: pointer; }
+table.rel td.masked::after { content: ""; position: absolute; left: 18%; right: 18%; top: 50%; border-top: 2px solid var(--muted); transform: rotate(-12deg); opacity: .7; }
+.grid-sub { font-size: .68rem; font-weight: normal; color: var(--muted); white-space: nowrap; }
+.masked-note { font-style: italic; }
+.cross-optin { margin: .25rem 0 1rem; }

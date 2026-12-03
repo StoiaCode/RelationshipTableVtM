@@ -34,8 +34,13 @@ function ViewCard(props: {
         <span className="muted small">{to ? "about" : "about themself"}</span>
         {to && <Name s={to} size={20} />}
       </header>
-      {e ? (
+      {e?.hidden ? (
+        <p className="muted small masked-note">
+          Has an opinion{to ? ` about ${to.name}` : ""}. Only {to ? `${to.name}'s` : "their"} player can read it, until they reveal it.
+        </p>
+      ) : e ? (
         <>
+          {e.revealed && <div className="small muted">Revealed by {to ? `${to.name}'s` : "their"} player.</div>}
           {(ts.length > 0 || e.legacyColor) && (
             <div className="chips">
               {ts.map((t) => (
@@ -58,7 +63,7 @@ function ViewCard(props: {
       {editHref && (
         <div>
           <Link prefetch={false} className="btn small-btn" href={editHref}>
-            {e ? "Edit" : "Write something"}
+            {e && !e.hidden ? "Edit" : "Write something"}
           </Link>
         </div>
       )}
@@ -67,7 +72,7 @@ function ViewCard(props: {
 }
 
 export function CellDialog(props: {
-  kind: "character" | "faction";
+  kind: "character" | "faction" | "cross";
   base: string;
   monthKey: string;
   row: Side;
@@ -81,6 +86,8 @@ export function CellDialog(props: {
 }) {
   const { kind, base, monthKey, row, col, entry, reverse, typeById, canEditRow, canEditCol, onClose } = props;
   const self = kind === "character" && row.id === col.id;
+  const pair = kind !== "faction" && !self;
+  const anchor = kind === "faction" ? "sect-" : kind === "cross" ? "x-" : "to-";
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -88,15 +95,15 @@ export function CellDialog(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const editRow = canEditRow ? `${base}/c/${row.id}?m=${monthKey}#${kind === "faction" ? "sect-" : "to-"}${col.id}` : undefined;
-  const editCol = canEditCol ? `${base}/c/${col.id}?m=${monthKey}#to-${row.id}` : undefined;
+  const editRow = canEditRow ? `${base}/c/${row.id}?m=${monthKey}#${anchor}${col.id}` : undefined;
+  const editCol = canEditCol ? `${base}/c/${col.id}?m=${monthKey}#${anchor}${row.id}` : undefined;
 
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="row modal-title">
           <Name s={row} />
-          {!self && <span className="muted" aria-hidden>{kind === "character" ? "⇄" : "→"}</span>}
+          {!self && <span className="muted" aria-hidden>{pair ? "⇄" : "→"}</span>}
           {!self && <Name s={col} />}
           <span className="spacer" />
           <button className="icon-btn" onClick={onClose} aria-label="Close">
@@ -104,9 +111,9 @@ export function CellDialog(props: {
           </button>
         </div>
 
-        <div className={kind === "character" && !self ? "view-pair" : "stack"}>
+        <div className={pair ? "view-pair" : "stack"}>
           <ViewCard from={row} to={self ? null : col} e={entry} typeById={typeById} editHref={editRow} />
-          {kind === "character" && !self && (
+          {pair && (
             <ViewCard from={col} to={row} e={reverse} typeById={typeById} editHref={editCol} />
           )}
         </div>

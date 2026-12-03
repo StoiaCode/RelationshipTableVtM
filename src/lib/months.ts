@@ -96,6 +96,22 @@ export async function ensureMonth(db: PrismaClient, key: string): Promise<void> 
           );
           if (typeRows.length) await tx.factionEntryType.createMany({ data: typeRows });
         }
+
+        // Cross-sect opinions aren't tied to a sect: they carry over while both characters are active.
+        // Whether they show is worked out when they are read.
+        const xEntries = await tx.crossEntry.findMany({
+          where: { monthKey: prev.key, from: { status: "ACTIVE" }, to: { status: "ACTIVE" } },
+          include: { types: true },
+        });
+        if (xEntries.length) {
+          const created = await tx.crossEntry.createManyAndReturn({
+            data: xEntries.map((e) => ({ monthKey: key, fromId: e.fromId, toId: e.toId, text: e.text, revealed: e.revealed })),
+            select: { id: true, fromId: true, toId: true },
+          });
+          const newId = new Map(created.map((c) => [`${c.fromId}|${c.toId}`, c.id]));
+          const typeRows = xEntries.flatMap((e) => e.types.map((t) => ({ entryId: newId.get(`${e.fromId}|${e.toId}`)!, typeId: t.typeId })));
+          if (typeRows.length) await tx.crossEntryType.createMany({ data: typeRows });
+        }
       },
       { timeout: 30_000 },
     );

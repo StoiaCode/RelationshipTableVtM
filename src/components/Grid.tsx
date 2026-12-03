@@ -7,21 +7,28 @@ import type { EntryLite, GridRow, RelType } from "@/lib/data";
 import { CellDialog } from "./CellDialog";
 import { contrastText, typesBackground } from "@/lib/colors";
 
-export type GridCol = { id: string; name: string; style?: NameStyle };
+/** `sub`: a small line under the name (cross-sect: the character's sect) */
+export type GridCol = { id: string; name: string; style?: NameStyle; sub?: string };
+type Row = GridRow & { sub?: string };
 
 type Props = {
   /** URL prefix of the sect, e.g. "/s/camarilla" */
   base: string;
   monthKey: string;
-  rows: GridRow[];
+  rows: Row[];
   cols: GridCol[];
   entries: Record<string, EntryLite>;
   types: RelType[];
   userId: string;
   /** characters the viewer may edit in this month */
   editableIds: string[];
-  /** "character": cols are characters (diagonal = self). "faction": cols are sects. */
-  kind: "character" | "faction";
+  /**
+   * "character": cols are characters (diagonal = self). "faction": cols are sects.
+   * "cross": rows and cols are characters of different sects (no diagonal); some cells may be hidden.
+   */
+  kind: "character" | "faction" | "cross";
+  /** rows whose name links to their character page here (default: all) */
+  linkIds?: string[];
 };
 
 export function cellStyle(e: EntryLite | undefined, typeById: Map<string, RelType>) {
@@ -181,13 +188,14 @@ function usePanZoom(storageKey: string) {
 }
 
 export function Grid(props: Props) {
-  const { base, monthKey, rows, cols, entries, types, userId, kind, editableIds } = props;
+  const { base, monthKey, rows, cols, entries, types, userId, kind, editableIds, linkIds } = props;
+  const linked = useMemo(() => (linkIds ? new Set(linkIds) : null), [linkIds]);
   const typeById = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
   const editable = useMemo(() => new Set(editableIds), [editableIds]);
   const [q, setQ] = useState("");
   const [mine, setMine] = useState(false);
   const [typeFilter, setTypeFilter] = useState("");
-  const [open, setOpen] = useState<{ row: GridRow; col: GridCol } | null>(null);
+  const [open, setOpen] = useState<{ row: Row; col: GridCol } | null>(null);
   const { wrapRef, zoomRef, zoomLabel, setZoom, fit, onClickCapture } = usePanZoom(`grid-zoom-${kind}`);
   const shellRef = useRef<HTMLDivElement>(null);
   const hoverStyle = useRef<HTMLStyleElement>(null);
@@ -197,7 +205,7 @@ export function Grid(props: Props) {
   const shownRows = rows.filter(
     (r) => (!mine || r.ownerId === userId) && (!needle || r.name.toLowerCase().includes(needle)),
   );
-  const shownCols = kind === "character" && needle && !mine ? cols.filter((c) => c.name.toLowerCase().includes(needle)) : cols;
+  const shownCols = kind !== "faction" && needle && !mine ? cols.filter((c) => c.name.toLowerCase().includes(needle)) : cols;
 
   // highlight the column under the pointer (the row is done in CSS) without re-rendering the table
   const onMouseOver = (e: React.MouseEvent) => {
@@ -254,10 +262,11 @@ export function Grid(props: Props) {
         <table className="rel">
           <thead>
             <tr>
-              <th className="corner">{kind === "character" ? "Row thinks of column →" : "Character → sect"}</th>
+              <th className="corner">{kind === "faction" ? "Character → sect" : "Row thinks of column →"}</th>
               {shownCols.map((c) => (
                 <th key={c.id} data-c={c.id}>
                   {c.style ? <CharacterName c={c.style} scale={0.75} maxPx={22} /> : <strong>{c.name}</strong>}
+                  {c.sub && <div className="grid-sub">{c.sub}</div>}
                 </th>
               ))}
             </tr>
@@ -266,9 +275,14 @@ export function Grid(props: Props) {
             {shownRows.map((r) => (
               <tr key={r.id}>
                 <th>
-                  <Link prefetch={false} href={`${base}/c/${r.id}?m=${monthKey}`} draggable={false}>
+                  {!linked || linked.has(r.id) ? (
+                    <Link prefetch={false} href={`${base}/c/${r.id}?m=${monthKey}`} draggable={false}>
+                      <CharacterName c={r} scale={0.75} maxPx={22} />
+                    </Link>
+                  ) : (
                     <CharacterName c={r} scale={0.75} maxPx={22} />
-                  </Link>
+                  )}
+                  {r.sub && <div className="grid-sub">{r.sub}</div>}
                 </th>
                 {shownCols.map((c) => {
                   const e = entries[`${r.id}|${c.id}`];
@@ -277,12 +291,12 @@ export function Grid(props: Props) {
                     <td
                       key={c.id}
                       data-c={c.id}
-                      className={[e ? "" : "empty", kind === "character" && r.id === c.id ? "self" : ""].join(" ")}
+                      className={[e ? "" : "empty", e?.hidden ? "masked" : "", kind === "character" && r.id === c.id ? "self" : ""].join(" ")}
                       style={{ ...cellStyle(e, typeById), opacity: faded ? 0.18 : 1 }}
                       onClick={() => (e || editable.has(r.id)) && setOpen({ row: r, col: c })}
-                      title={e?.text || undefined}
+                      title={e?.hidden ? "Has an opinion; not revealed" : e?.text || undefined}
                     >
-                      {e && <div className="clamp">{e.text}</div>}
+                      {e && !e.hidden && <div className="clamp">{e.text}</div>}
                     </td>
                   );
                 })}
@@ -301,10 +315,10 @@ export function Grid(props: Props) {
           row={{ id: open.row.id, name: open.row.name, style: open.row }}
           col={open.col}
           entry={entries[`${open.row.id}|${open.col.id}`]}
-          reverse={kind === "character" ? entries[`${open.col.id}|${open.row.id}`] : undefined}
+          reverse={kind !== "faction" ? entries[`${open.col.id}|${open.row.id}`] : undefined}
           typeById={typeById}
           canEditRow={editable.has(open.row.id)}
-          canEditCol={kind === "character" && editable.has(open.col.id)}
+          canEditCol={kind !== "faction" && editable.has(open.col.id)}
           onClose={closeDialog}
         />
       )}

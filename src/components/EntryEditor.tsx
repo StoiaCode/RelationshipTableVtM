@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { saveEntry, saveFactionEntry } from "@/app/actions";
+import { saveCrossEntry, saveEntry, saveFactionEntry } from "@/app/actions";
 import type { EntryLite, RelType } from "@/lib/data";
 import { contrastText } from "@/lib/colors";
 import { toast, UNEXPECTED } from "@/lib/toast";
 
 type Target =
   | { kind: "character"; fromId: string; toId: string }
-  | { kind: "faction"; characterId: string; factionId: string };
+  | { kind: "faction"; characterId: string; factionId: string }
+  /** an opinion about a character of another sect (not tied to this sect's table) */
+  | { kind: "cross"; fromId: string; toId: string };
 
 export function EntryEditor({
   sectId,
@@ -46,7 +48,9 @@ export function EntryEditor({
         res =
           target.kind === "character"
             ? await saveEntry({ sectId, monthKey, fromId: target.fromId, toId: target.toId, text, typeIds })
-            : await saveFactionEntry({ sectId, monthKey, characterId: target.characterId, factionId: target.factionId, text, typeIds });
+            : target.kind === "cross"
+              ? await saveCrossEntry({ monthKey, fromId: target.fromId, toId: target.toId, text, typeIds })
+              : await saveFactionEntry({ sectId, monthKey, characterId: target.characterId, factionId: target.factionId, text, typeIds });
       } catch (err) {
         console.error(err);
         res = { ok: false, error: UNEXPECTED };
