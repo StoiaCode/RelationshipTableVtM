@@ -101,7 +101,7 @@ button.chip { font: inherit; font-size: .8rem; }
 .grid-wrap.overview .clamp { display: none; }
 .grid-hint { margin: .4rem 0 0; }
 .grid-shell:fullscreen { background: var(--bg); padding: .75rem; display: flex; flex-direction: column; }
-.grid-shell:fullscreen .grid-wrap { max-height: none; flex: 1; }
+.grid-shell:fullscreen .grid-wrap { max-height: none !important; flex: 1; }
 .zoom-controls { display: inline-flex; }
 .zoom-controls button { border-radius: 0; margin-left: -1px; padding: .35rem .65rem; }
 .zoom-controls button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
@@ -307,6 +307,10 @@ table.rel td.masked::after { content: ""; position: absolute; left: 18%; right: 
 .view-tab-count { font-size: .75rem; font-weight: normal; padding: 0 .45em; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
 .query-row { gap: .4rem; flex-wrap: wrap; margin-top: .2rem; }
 .query-note { gap: .5rem; flex-wrap: wrap; margin: 0; border-left: 3px solid var(--accent); }
+.fold-notes { margin: 0 0 .75rem; }
+.fold-notes > .fold-btn { color: var(--muted); font-size: .85rem; }
+.fold-notes > div { margin-top: .4rem; }
+.fold-notes > div > :last-child { margin-bottom: 0; }
 .notice-item.unread { border-left: 3px solid var(--accent); }
 .new-tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-2, var(--accent)); font-weight: 700; }
 .before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .6rem; }

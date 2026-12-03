@@ -10,6 +10,7 @@ import { Grid } from "@/components/Grid";
 import { Legend } from "@/components/Legend";
 import { MonthPicker } from "@/components/MonthPicker";
 import { ViewTabs } from "@/components/ViewTabs";
+import { FoldNotes } from "@/components/ListSearch";
 
 /**
  * Opinions between this sect's characters and characters of other sects: only those written by or about
@@ -75,16 +76,18 @@ export default async function CrossPage({
         <MonthPicker months={months} value={monthKey} labels={labels} />
         {!current && <span className="notice small">Past month: read only.</span>}
       </div>
-      <p className="small muted">
-        Only opinions by or about characters of {sect.name}. A crossed-out cell holds an opinion that only its two players can read,
-        until the player of the character it is about reveals it on their character page
-        {hidden > 0 ? ` (${hidden} not revealed)` : ""}. Write your own on your character&apos;s page, under &ldquo;What they think of
-        others&rdquo;.
-      </p>
-      <p className="notice warn small">
-        Reveal only what is safe to know out of character. A revealed opinion can be read by everyone here and in the writer&apos;s
-        sect: nothing that could be metagamed.
-      </p>
+      <FoldNotes storageKey="cross-notes" title="How this page works">
+        <p className="small muted">
+          Only opinions by or about characters of {sect.name}. A crossed-out cell holds an opinion that only its two players can read,
+          until the player of the character it is about reveals it on their character page
+          {hidden > 0 ? ` (${hidden} not revealed)` : ""}. Write your own on your character&apos;s page, under &ldquo;What they think of
+          others&rdquo;.
+        </p>
+        <p className="notice warn small">
+          Reveal only what is safe to know out of character. A revealed opinion can be read by everyone here and in the writer&apos;s
+          sect: nothing that could be metagamed.
+        </p>
+      </FoldNotes>
       <div style={{ marginBottom: ".75rem" }}>
         <Legend types={types} />
       </div>

@@ -98,3 +98,26 @@ export function CollapsibleSect({
     </section>
   );
 }
+
+/** Notes above a table that can be folded down to one line (remembered in this browser), to give the table more room. */
+export function FoldNotes({ storageKey, title, children }: { storageKey: string; title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (localStorage.getItem(`fold:${storageKey}`) === "closed") setOpen(false);
+  }, [storageKey]);
+  const toggle = () => {
+    setOpen(!open);
+    localStorage.setItem(`fold:${storageKey}`, open ? "closed" : "open");
+  };
+  return (
+    <section className="fold-notes">
+      <button type="button" className="fold-btn row" onClick={toggle} aria-expanded={open}>
+        <span className={`fold-arrow${open ? " open" : ""}`} aria-hidden>
+          ▸
+        </span>
+        {open ? title : `${title} (folded)`}
+      </button>
+      <div hidden={!open}>{children}</div>
+    </section>
+  );
+}

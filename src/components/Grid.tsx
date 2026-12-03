@@ -31,6 +31,36 @@ type Props = {
   linkIds?: string[];
 };
 
+/**
+ * The table's scroll area ends at the bottom of the screen (with the page scrolled to the top), so its
+ * horizontal scrollbar is in view instead of below the fold with the page scrolling too. Follows
+ * anything above it changing height (folded notes, a tab shown) and the window's size.
+ */
+function useFitToScreen(wrapRef: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const fit = () => {
+      const r = wrap.getBoundingClientRect();
+      if (!r.width) return; // not shown (another tab)
+      // whatever comes after the table (its hint line, a note, the page's padding) stays in view too
+      const end = wrap.closest("main") ?? wrap.parentElement!;
+      const below = end.getBoundingClientRect().bottom - r.bottom;
+      const h = `${Math.max(320, Math.floor(window.innerHeight - (r.top + window.scrollY) - below))}px`;
+      if (wrap.style.maxHeight !== h) wrap.style.maxHeight = h;
+    };
+    fit();
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(document.body);
+    ro.observe(wrap);
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [wrapRef]);
+}
+
 export function cellStyle(e: EntryLite | undefined, typeById: Map<string, RelType>) {
   if (!e) return {};
   const ts = e.typeIds.map((id) => typeById.get(id)).filter((t): t is RelType => !!t);
@@ -198,6 +228,7 @@ export function Grid(props: Props) {
   const [open, setOpen] = useState<{ row: Row; col: GridCol } | null>(null);
   const { wrapRef, zoomRef, zoomLabel, setZoom, fit, onClickCapture } = usePanZoom(`grid-zoom-${kind}`);
   const shellRef = useRef<HTMLDivElement>(null);
+  useFitToScreen(wrapRef);
   const hoverStyle = useRef<HTMLStyleElement>(null);
   const closeDialog = useCallback(() => setOpen(null), []);
 
