@@ -1,14 +1,29 @@
 import "./globals.css";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { getCurrentUser } from "@/lib/auth";
+import { appUrl, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { googleFontsHref } from "@/lib/fonts";
 
-export const metadata: Metadata = {
-  title: "The Ivory Tower of Philadelphia",
-  description: "Who thinks what of whom.",
-};
+const TITLE = "The Ivory Tower of Philadelphia";
+const DESCRIPTION = "Who thinks what of whom in the Ivory Tower: the relationship web of the Philadelphia court, month by month.";
+
+// Discord, Slack etc. fetch links without a login, so they only ever see this site-wide preview
+// (plus the image in opengraph-image.tsx). Nothing about individual characters is exposed.
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    metadataBase: new URL(appUrl()),
+    title: { default: TITLE, template: `%s · ${TITLE}` },
+    description: DESCRIPTION,
+    applicationName: TITLE,
+    openGraph: { type: "website", siteName: TITLE, title: TITLE, description: DESCRIPTION, url: "/", locale: "en_US" },
+    twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+    robots: { index: false, follow: false },
+  };
+}
+
+// colour of the strip on the left of a Discord embed
+export const viewport: Viewport = { themeColor: "#a3243b", colorScheme: "dark" };
 
 export const dynamic = "force-dynamic";
 
