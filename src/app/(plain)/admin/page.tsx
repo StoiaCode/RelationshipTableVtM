@@ -3,6 +3,7 @@ import { requireAnyAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CharacterName } from "@/components/CharacterName";
 import { ImportPanel } from "@/components/ImportPanel";
+import { RelationTypesEditor } from "@/components/RelationTypesEditor";
 import { ActionForm } from "@/components/ActionForm";
 import { listMonthKeys } from "@/lib/data";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
@@ -11,11 +12,10 @@ import {
   adminCreateCharacter,
   adminDeleteCharacter,
   adminDeleteFaction,
-  adminDeleteRelationType,
   adminRemoveFromSect,
   adminSaveExclusions,
   adminSaveFaction,
-  adminSaveRelationType,
+  adminCreateRelationType,
   adminSetUserAdmin,
   adminUpdateCharacter,
 } from "@/app/actions";
@@ -309,65 +309,13 @@ export default async function AdminPage() {
             Shared by all sects. Deleting a type that is in use archives it instead, so old months keep their colours. The tone
             decides whether a type counts as a positive or a negative feeling on the Stats pages.
           </p>
-          <table className="plain">
-            <thead>
-              <tr>
-                <th>Type</th>
-                <th>Edit</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {types.map((t) => (
-                <tr key={t.id} style={{ opacity: t.archived ? 0.5 : 1 }}>
-                  <td>
-                    <span className="chip static" style={{ background: t.color, color: t.textColor }}>
-                      {t.name}
-                    </span>
-                  </td>
-                  <td>
-                    <ActionForm
-                      key={`${t.name}|${t.color}|${t.textColor}|${t.sortOrder}|${t.tone}|${t.archived}`}
-                      action={adminSaveRelationType}
-                      className="row"
-                    >
-                      <input type="hidden" name="id" value={t.id} />
-                      <input name="name" defaultValue={t.name} size={14} required />
-                      <input type="color" name="color" defaultValue={t.color} title="Colour" />
-                      <input type="color" name="textColor" defaultValue={t.textColor} title="Text colour" />
-                      <label className="inline small">
-                        <input type="checkbox" name="autoText" /> auto text colour
-                      </label>
-                      <input type="number" name="sortOrder" defaultValue={t.sortOrder} style={{ width: "4rem" }} title="Order" />
-                      <select name="tone" defaultValue={t.tone} title="Counts as positive or negative on the Stats page">
-                        <option value="POSITIVE">positive</option>
-                        <option value="NEUTRAL">neutral</option>
-                        <option value="NEGATIVE">negative</option>
-                      </select>
-                      <label className="inline small">
-                        <input type="checkbox" name="archived" defaultChecked={t.archived} /> archived
-                      </label>
-                      <button type="submit">Save</button>
-                    </ActionForm>
-                  </td>
-                  <td>
-                    <ActionForm action={adminDeleteRelationType}>
-                      <input type="hidden" name="id" value={t.id} />
-                      <button className="danger" type="submit">
-                        Delete
-                      </button>
-                    </ActionForm>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <ActionForm action={adminSaveRelationType} resetOnSuccess className="row card">
+          <RelationTypesEditor
+            types={types.map((t) => ({ id: t.id, name: t.name, color: t.color, textColor: t.textColor, tone: t.tone, archived: t.archived }))}
+          />
+          <ActionForm action={adminCreateRelationType} resetOnSuccess className="row card">
             <strong>New type</strong>
             <input name="name" placeholder="e.g. Suspicion" required />
             <input type="color" name="color" defaultValue="#00ffff" />
-            <input type="hidden" name="autoText" value="on" />
-            <input type="number" name="sortOrder" defaultValue={types.length} style={{ width: "4rem" }} />
             <select name="tone" defaultValue={"NEUTRAL"} title="Counts as positive or negative on the Stats page">
               <option value="POSITIVE">positive</option>
               <option value="NEUTRAL">neutral</option>

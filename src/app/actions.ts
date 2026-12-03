@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAdmin, requireAnyAdmin, requireUser, type CurrentUser } from "@/lib/auth";
 import { canEditCharacter, canManageCharacter, isAdminOfCharacter, isCurrentIn, isSectAdmin } from "@/lib/perms";
@@ -403,22 +404,85 @@ export async function adminRemoveFromSect(form: FormData): Promise<ActionResult>
 
 // ---------- admin of everything: types, sects, admins ----------
 
-export async function adminSaveRelationType(form: FormData): Promise<ActionResult> {
+export type RelationTypeInput = {
+  id: string;
+  name: string;
+  color: string;
+  textColor: string;
+  tone: string;
+  archived: boolean;
+};
+
+function cleanRelationType(t: RelationTypeInput) {
+  const name = String(t.name ?? "").trim().slice(0, 40);
+  const color = normalizeHex(t.color);
+  if (!name) return { error: "Every type needs a name." } as const;
+  if (!color) return { error: `Pick a colour for ${name}.` } as const;
+  const tone = t.tone === "POSITIVE" || t.tone === "NEGATIVE" ? t.tone : ("NEUTRAL" as const);
+  return { data: { name, color, textColor: normalizeHex(t.textColor) ?? contrastText(color), tone, archived: !!t.archived } } as const;
+}
+
+/** A new relationship type, added at the end of the list. */
+export async function adminCreateRelationType(form: FormData): Promise<ActionResult> {
   await requireAdmin();
-  const id = String(form.get("id") || "");
-  const name = String(form.get("name") || "").trim().slice(0, 40);
   const color = normalizeHex(form.get("color"));
-  const sortOrder = Math.round(Number(form.get("sortOrder")) || 0);
-  if (!name) return failed("Give the type a name.");
-  if (!color) return failed("Pick a colour.");
-  const textColor = form.get("autoText") === "on" ? contrastText(color) : normalizeHex(form.get("textColor")) ?? contrastText(color);
-  const toneIn = String(form.get("tone") || "NEUTRAL");
-  const tone = toneIn === "POSITIVE" || toneIn === "NEGATIVE" ? toneIn : "NEUTRAL";
-  const data = { name, color, textColor, sortOrder, tone, archived: form.get("archived") === "on" } as const;
-  if (id) await db.relationType.update({ where: { id }, data });
-  else await db.relationType.create({ data });
+  const clean = cleanRelationType({
+    id: "",
+    name: String(form.get("name") || ""),
+    color: color ?? "",
+    textColor: color ? contrastText(color) : "",
+    tone: String(form.get("tone") || "NEUTRAL"),
+    archived: false,
+  });
+  if ("error" in clean) return failed(clean.error!);
+  if (await db.relationType.findUnique({ where: { name: clean.data.name } })) return failed(`There is already a type called ${clean.data.name}.`);
+  const max = await db.relationType.aggregate({ _max: { sortOrder: true } });
+  await db.relationType.create({ data: { ...clean.data, sortOrder: (max._max.sortOrder ?? -1) + 1 } });
   revalidatePath("/", "layout");
-  return done(id ? `Saved ${name}` : `Added ${name}`);
+  return done(`Added ${clean.data.name}`);
+}
+
+/** Saves the given relationship types (one, or every one that was edited) in one go: all or nothing. */
+export async function adminSaveRelationTypes(rows: RelationTypeInput[]): Promise<ActionResult> {
+  await requireAdmin();
+  if (!Array.isArray(rows) || rows.length === 0) return done("Nothing to save");
+  const updates: { id: string; data: NonNullable<ReturnType<typeof cleanRelationType>["data"]> }[] = [];
+  for (const r of rows.slice(0, 200)) {
+    const clean = cleanRelationType(r);
+    if ("error" in clean) return failed(clean.error!);
+    updates.push({ id: String(r.id), data: clean.data });
+  }
+  const names = updates.map((u) => u.data.name.toLowerCase());
+  const dupe = names.find((n, i) => names.indexOf(n) !== i);
+  if (dupe) return failed(`Two types are called ${updates.find((u) => u.data.name.toLowerCase() === dupe)!.data.name}.`);
+  const existing = new Set((await db.relationType.findMany({ where: { id: { in: updates.map((u) => u.id) } }, select: { id: true } })).map((t) => t.id));
+  if (updates.some((u) => !existing.has(u.id))) return failed("One of these types doesn't exist any more. Reload the page.");
+  try {
+    await db.$transaction(async (tx) => {
+      // names are unique: park the edited ones on temporary names first, so two types can swap names
+      for (const u of updates) await tx.relationType.update({ where: { id: u.id }, data: { name: `~renaming~${u.id}` } });
+      for (const u of updates) await tx.relationType.update({ where: { id: u.id }, data: u.data });
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
+      return failed("Another type already has one of these names.");
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return done(updates.length === 1 ? `Saved ${updates[0].data.name}` : `Saved ${updates.length} types`);
+}
+
+/** Puts the relationship types in the given order (as dragged on the Admin page). */
+export async function adminReorderRelationTypes(ids: string[]): Promise<ActionResult> {
+  await requireAdmin();
+  const all = await db.relationType.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true } });
+  const known = new Set(all.map((t) => t.id));
+  const wanted = (Array.isArray(ids) ? ids : []).map(String).filter((id, i, a) => known.has(id) && a.indexOf(id) === i);
+  // types the page didn't know about (added meanwhile) keep their place after the others
+  const order = [...wanted, ...all.map((t) => t.id).filter((id) => !wanted.includes(id))];
+  await db.$transaction(order.map((id, i) => db.relationType.update({ where: { id }, data: { sortOrder: i } })));
+  revalidatePath("/", "layout");
+  return done("Order saved");
 }
 
 export async function adminDeleteRelationType(form: FormData): Promise<ActionResult> {

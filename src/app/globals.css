@@ -271,3 +271,12 @@ table.admin-chars td { overflow-wrap: anywhere; }
 .stat-tile.neg { border-left-color: #b8344c; background: var(--surface-2); }
 .stat-n { font-size: 1.8rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stat-label { font-size: .9rem; }
+
+/* Admin: relationship types, reordered by dragging */
+.types-editor .order-cell { white-space: nowrap; width: 1%; }
+.drag-handle { cursor: grab; padding: 0 .4rem; color: var(--muted); font-size: 1.1rem; user-select: none; }
+.drag-handle:hover { color: var(--text); }
+.order-arrows .icon-btn { padding: .1rem .45rem; font-size: .8rem; }
+.types-editor tr.dragging { opacity: .45; }
+.types-editor tr.archived .chip { opacity: .5; }
+.types-editor tr.dirty-row td { background: rgba(230, 180, 80, .06); }
