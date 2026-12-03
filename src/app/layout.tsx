@@ -2,7 +2,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { appUrl, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { googleFontsHref } from "@/lib/fonts";
+import { googleFontsHref, SCRIPT_FALLBACK_FONTS } from "@/lib/fonts";
 import { Toaster } from "@/components/Toaster";
 
 const TITLE = "Kindred of Philadelphia";
@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         (c) => c.nameFont,
       )
     : [];
-  const href = googleFontsHref(["Cinzel", ...fonts]);
+  const href = googleFontsHref(["Cinzel", ...SCRIPT_FALLBACK_FONTS, ...fonts]);
 
   return (
     // suppressHydrationWarning: browser extensions (Dark Reader etc.) add attributes to <html> before React loads.

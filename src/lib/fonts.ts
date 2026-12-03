@@ -53,6 +53,20 @@ export const FONT_GROUPS: { label: string; fonts: string[] }[] = [
 
 export const FONT_CHOICES = FONT_GROUPS.flatMap((g) => g.fonts);
 
+/**
+ * Scripts that "fancy text" names borrow letters from (Ꮩᥲᥣꫀᥒtเᥒᥲ) and that many systems have no font for.
+ * Always requested; Google splits them by character range, so a browser only downloads one when a name
+ * on the page uses those letters. Used as fallbacks via the --script-fallback CSS variable.
+ */
+export const SCRIPT_FALLBACK_FONTS = [
+  "Noto Sans Tai Le",
+  "Noto Sans Tai Viet",
+  "Noto Sans Thai",
+  "Noto Sans Cherokee",
+  "Noto Sans Lepcha",
+  "Noto Sans Canadian Aboriginal",
+];
+
 // Installed on nearly every system; never requested from Google.
 export const SYSTEM_FONTS = ["Arial", "Courier New", "Georgia", "Times New Roman", "Verdana"];
 

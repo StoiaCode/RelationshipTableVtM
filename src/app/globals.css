@@ -10,6 +10,9 @@
   --ok: #4caf7a;
   --danger: #e0526a;
   --radius: 8px;
+  /* for names in letters from other scripts (see SCRIPT_FALLBACK_FONTS) */
+  --script-fallback: "Noto Sans Tai Le", "Noto Sans Tai Viet", "Noto Sans Thai", "Noto Sans Cherokee", "Noto Sans Lepcha",
+    "Noto Sans Canadian Aboriginal";
   color-scheme: dark;
 }
 
@@ -18,13 +21,13 @@ html, body { margin: 0; padding: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, var(--script-fallback), sans-serif;
   font-size: 15px;
   line-height: 1.45;
 }
 a { color: var(--accent-2); text-decoration: none; }
 a:hover { text-decoration: underline; }
-h1, h2, h3 { font-family: "Cinzel", Georgia, serif; font-weight: 600; letter-spacing: .02em; }
+h1, h2, h3 { font-family: "Cinzel", Georgia, var(--script-fallback), serif; font-weight: 600; letter-spacing: .02em; }
 h1 { font-size: 1.6rem; margin: 0 0 .75rem; }
 h2 { font-size: 1.2rem; margin: 1.75rem 0 .75rem; border-bottom: 1px solid var(--border); padding-bottom: .35rem; }
 h3 { font-size: 1rem; margin: 1rem 0 .5rem; }

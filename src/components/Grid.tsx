@@ -5,10 +5,11 @@ import Link from "next/link";
 import { CharacterName, type NameStyle } from "./CharacterName";
 import type { EntryLite, GridRow, RelType } from "@/lib/data";
 import { CellDialog } from "./CellDialog";
+import { normSearch } from "@/lib/search";
 import { contrastText, typesBackground } from "@/lib/colors";
 
 /** `sub`: a small line under the name (cross-sect: the character's sect) */
-export type GridCol = { id: string; name: string; style?: NameStyle; sub?: string };
+export type GridCol = { id: string; name: string; style?: NameStyle; sub?: string; alias?: string };
 type Row = GridRow & { sub?: string };
 
 type Props = {
@@ -232,11 +233,13 @@ export function Grid(props: Props) {
   const hoverStyle = useRef<HTMLStyleElement>(null);
   const closeDialog = useCallback(() => setOpen(null), []);
 
-  const needle = q.trim().toLowerCase();
+  // accents don't matter, and a name in look-alike letters is also found by its Latin reading
+  const needle = normSearch(q);
+  const found = (x: { name: string; alias?: string }) => normSearch(`${x.name} ${x.alias ?? ""}`).includes(needle);
   const shownRows = rows.filter(
-    (r) => (!mine || r.ownerId === userId) && (!needle || r.name.toLowerCase().includes(needle)),
+    (r) => (!mine || r.ownerId === userId) && (!needle || found(r)),
   );
-  const shownCols = kind !== "faction" && needle && !mine ? cols.filter((c) => c.name.toLowerCase().includes(needle)) : cols;
+  const shownCols = kind !== "faction" && needle && !mine ? cols.filter(found) : cols;
 
   // highlight the column under the pointer (the row is done in CSS) without re-rendering the table
   const onMouseOver = (e: React.MouseEvent) => {

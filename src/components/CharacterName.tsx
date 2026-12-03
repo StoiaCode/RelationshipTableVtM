@@ -21,8 +21,8 @@ export function nameCss(c: NameStyle, scale = 1, maxPx?: number): CSSProperties 
   if (maxPx) size = Math.min(size, maxPx);
   const font = c.nameFont
     ? SYSTEM_FONTS.includes(c.nameFont)
-      ? `"${c.nameFont}", serif`
-      : `"${c.nameFont}", Georgia, serif`
+      ? `"${c.nameFont}", var(--script-fallback), serif`
+      : `"${c.nameFont}", Georgia, var(--script-fallback), serif`
     : undefined;
   return {
     fontFamily: font,

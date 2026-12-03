@@ -1,3 +1,4 @@
+import { plainName } from "./lookalikes";
 import { db } from "./db";
 
 export const nameSelect = {
@@ -38,13 +39,19 @@ export type CharLite = {
  * ghoul's sects aren't told about the other. The player only for the viewer's own characters (for "Only my
  * characters"): otherwise it would show which characters share a player, even when the player is hidden.
  */
-export type GridRow = Omit<CharLite, "sectId" | "secondSectId">;
+/** `alias`: the Latin reading of a name in look-alike letters, for the table's name filter */
+export type GridRow = Omit<CharLite, "sectId" | "secondSectId"> & { alias?: string };
 export const toGridRow =
   (viewerId: string) =>
   ({ sectId: _sectId, secondSectId: _second, ...row }: CharLite): GridRow => ({
     ...row,
     ownerId: row.ownerId === viewerId ? viewerId : null,
+    ...withAlias(row.name),
   });
+export const withAlias = (name: string) => {
+  const alias = plainName(name);
+  return alias ? { alias } : {};
+};
 
 export type Tone = "POSITIVE" | "NEUTRAL" | "NEGATIVE";
 export type RelType = { id: string; name: string; color: string; textColor: string; archived: boolean; tone: Tone };

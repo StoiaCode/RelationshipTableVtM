@@ -10,6 +10,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { listMonthKeys } from "@/lib/data";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
 import { currentSectIds, isCurrentIn } from "@/lib/perms";
+import { plainName } from "@/lib/lookalikes";
 import {
   adminCreateCharacter,
   adminDeleteCharacter,
@@ -34,8 +35,8 @@ export default async function AdminPage() {
   const me = await requireAnyAdmin();
   const current = currentMonthKey();
   await ensureMonth(db, current);
-  const [users, chars, types, sects, exclusions, sectAdmins] = await Promise.all([
-    db.user.findMany({ orderBy: { displayName: "asc" } }),
+  const [userRows, chars, types, sects, exclusions, sectAdmins] = await Promise.all([
+    db.user.findMany(),
     loadChars(),
     db.relationType.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     db.faction.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
@@ -57,6 +58,14 @@ export default async function AdminPage() {
     members: chars.filter((c) => isCurrentIn(c, s.id)),
     formerly: chars.filter((c) => !isCurrentIn(c, s.id) && c.memberships.some((m) => m.sectId === s.id)),
   }));
+  // a display name in look-alike letters ("Ꮩᥲᥣꫀᥒtเᥒᥲ") also gets its Latin reading, shown first and used for sorting,
+  // so it sits next to the other Valentinas and reads even where the browser has no font for those letters
+  const users = userRows
+    .map((u) => {
+      const plain = plainName(u.displayName);
+      return { ...u, plain, label: plain ? `${plain} · ${u.displayName}` : u.displayName };
+    })
+    .sort((a, b) => (a.plain ?? a.displayName).localeCompare(b.plain ?? b.displayName, "en", { sensitivity: "base" }));
   const userSearch = (u: (typeof users)[number]) =>
     searchText(u.displayName, u.username, ...chars.filter((c) => c.ownerId === u.id).map((c) => c.name));
 
@@ -67,7 +76,7 @@ export default async function AdminPage() {
         <option value="">(nobody)</option>
         {users.map((u) => (
           <option key={u.id} value={u.id}>
-            {u.displayName} (@{u.username})
+            {u.label} (@{u.username})
           </option>
         ))}
       </select>
@@ -245,7 +254,7 @@ export default async function AdminPage() {
           <option value="">(nobody)</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>
-              {u.displayName}
+              {u.label} (@{u.username})
             </option>
           ))}
         </select>
@@ -368,6 +377,7 @@ export default async function AdminPage() {
                   return (
                     <tr key={u.id} data-search={userSearch(u)}>
                       <td>
+                        {u.plain && <>{u.plain} · </>}
                         {u.displayName} <span className="muted small">@{u.username}</span>
                       </td>
                       <td className="small">

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
+import { foldLookalikes, plainName } from "./lookalikes";
 import { exclusionConflict } from "./sects";
 
 export const SESSION_COOKIE = "it_session";
@@ -90,17 +91,20 @@ export function devLoginEnabled() {
 
 /** Gives unowned characters whose "Who plays Who" hint matches this Discord account to the user. */
 export async function autoClaimCharacters(userId: string, names: string[]) {
-  const wanted = names.map((n) => n.toLowerCase().trim()).filter((n) => n.length >= 3);
+  // "Ꮩᥲᥣꫀᥒtเᥒᥲ" matches a hint written "Valentina"
+  const key = (s: string) => (plainName(s) ?? foldLookalikes(s)).toLowerCase().trim();
+  const wanted = names.map(key).filter((n) => n.length >= 3);
   if (!wanted.length) return;
   const unowned = await db.character.findMany({
     where: { ownerId: null, playerHint: { not: null } },
     select: { id: true, playerHint: true, sectId: true, kind: true },
   });
   const matches = unowned.filter((c) => {
-    const hint = c.playerHint!.toLowerCase();
-    // "tasjawon7 (ana)" matches username "tasjawon7"
+    const hint = key(c.playerHint!);
+    // "tasjawon7 (ana)" matches username "tasjawon7"; "Valentina Guerra (vg)" matches the name "Valentina Guerra"
     const firstWord = hint.split(/[\s(]/)[0];
-    return wanted.some((w) => w === hint || w === firstWord);
+    const bare = hint.replace(/\s*\(.*$/, "");
+    return wanted.some((w) => w === hint || w === firstWord || w === bare);
   });
   for (const c of matches) {
     // never give a player Kindred in two sects that exclude each other; an admin can sort it out

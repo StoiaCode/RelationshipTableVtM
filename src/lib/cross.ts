@@ -1,6 +1,6 @@
 import { db } from "./db";
 import type { CurrentUser } from "./auth";
-import { nameSelect, type CharLite, type EntryLite, type GridRow } from "./data";
+import { nameSelect, withAlias, type CharLite, type EntryLite, type GridRow } from "./data";
 import { currentSectIds, isAdminOfCharacter, isCurrentIn, isSectAdmin, type SectHolder } from "./perms";
 
 /**
@@ -99,6 +99,7 @@ export async function seesCross(user: CurrentUser, sectId: string): Promise<bool
 export const crossGridRow = (user: CurrentUser, { sectId: _a, secondSectId: _b, crossOptIn: _c, ...c }: CrossChar): GridRow => ({
   ...c,
   ownerId: c.ownerId === user.id ? user.id : null,
+  ...withAlias(c.name),
 });
 
 /** "Camarilla" or "Camarilla & Sabbat": where a character of another sect is, for grouping and labels. */

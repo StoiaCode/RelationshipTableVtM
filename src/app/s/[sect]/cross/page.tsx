@@ -110,7 +110,7 @@ export default async function CrossPage({
             base={base}
             monthKey={monthKey}
             rows={usRows}
-            cols={themRows.map((c) => ({ id: c.id, name: c.name, style: c, sub: c.sub }))}
+            cols={themRows.map((c) => ({ id: c.id, name: c.name, style: c, sub: c.sub, alias: c.alias }))}
             entries={entries}
             types={types}
             userId={user.id}
@@ -121,7 +121,7 @@ export default async function CrossPage({
             base={base}
             monthKey={monthKey}
             rows={themRows}
-            cols={usRows.map((c) => ({ id: c.id, name: c.name, style: c }))}
+            cols={usRows.map((c) => ({ id: c.id, name: c.name, style: c, alias: c.alias }))}
             entries={entries}
             types={types}
             userId={user.id}
