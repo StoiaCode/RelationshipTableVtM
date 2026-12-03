@@ -48,7 +48,7 @@ export default async function AdminPage() {
   const noSect = me.isAdmin ? chars.filter((c) => !c.sectId) : [];
 
   const ownerForm = (c: Char) => (
-    <ActionForm key={`${c.ownerId}|${c.status}`} action={adminUpdateCharacter} className="row">
+    <ActionForm key={`${c.ownerId}|${c.status}`} action={adminUpdateCharacter} className="row one-line">
       <input type="hidden" name="id" value={c.id} />
       <select name="ownerId" defaultValue={c.ownerId ?? ""}>
         <option value="">(nobody)</option>
@@ -67,7 +67,7 @@ export default async function AdminPage() {
     </ActionForm>
   );
   const deleteForm = (c: Char) => (
-    <ActionForm action={adminDeleteCharacter} resetOnSuccess className="row">
+    <ActionForm action={adminDeleteCharacter} resetOnSuccess className="row one-line">
       <input type="hidden" name="id" value={c.id} />
       <input name="confirm" placeholder="type DELETE" size={10} />
       <button className="danger" type="submit">
@@ -108,7 +108,14 @@ export default async function AdminPage() {
             {members.length + formerly.length === 0 ? (
               <p className="muted small">Nobody yet.</p>
             ) : (
-              <table className="plain">
+              <div className="table-scroll">
+              <table className="plain admin-chars">
+                <colgroup>
+                  <col className="c-name" />
+                  <col className="c-hint" />
+                  <col className="c-owner" />
+                  <col className="c-delete" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>Character</th>
@@ -152,6 +159,7 @@ export default async function AdminPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
           </section>
         );
@@ -159,19 +167,28 @@ export default async function AdminPage() {
       {noSect.length > 0 && (
         <section className="stack">
           <h3>Without a sect</h3>
-          <table className="plain">
+          <div className="table-scroll">
+          <table className="plain admin-chars">
+            <colgroup>
+              <col className="c-name" />
+              <col className="c-hint" />
+              <col className="c-owner" />
+              <col className="c-delete" />
+            </colgroup>
             <tbody>
               {noSect.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <CharacterName c={c} scale={0.7} maxPx={20} />
                   </td>
+                  <td className="small muted">{c.playerHint ?? ""}</td>
                   <td>{ownerForm(c)}</td>
                   <td>{deleteForm(c)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       )}
       <ActionForm action={adminCreateCharacter} resetOnSuccess className="row card">

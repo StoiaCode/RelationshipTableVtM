@@ -240,3 +240,16 @@ ol.rank li:last-child { border-bottom: 0; }
 .hbar > span:not(.hbar-n) { display: block; height: .8rem; border-radius: 3px; }
 .hbar-n { font-variant-numeric: tabular-nums; }
 table.sect-views td:nth-child(2), table.sect-views td:nth-child(3) { width: 35%; }
+
+/* Admin: character tables. Fixed columns so every sect's table lines up and long spreadsheet hints
+   wrap inside their column instead of pushing the forms onto two lines. */
+.table-scroll { overflow-x: auto; }
+table.admin-chars { table-layout: fixed; min-width: 900px; }
+table.admin-chars col.c-name { width: 24%; }
+table.admin-chars col.c-hint { width: 16%; }
+table.admin-chars col.c-owner { width: 38%; }
+table.admin-chars col.c-delete { width: 22%; }
+table.admin-chars td { overflow-wrap: anywhere; }
+.one-line { flex-wrap: nowrap; gap: .5rem; }
+.one-line select[name="ownerId"] { flex: 1; min-width: 0; }
+.one-line input[name="confirm"] { flex: 1; min-width: 0; }
