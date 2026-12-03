@@ -3,11 +3,25 @@ import type { CurrentUser } from "@/lib/auth";
 import { splitTitle, type SectLite } from "@/lib/sects";
 import { SectSwitcher } from "./SectSwitcher";
 
+const NO_SECT = "The tables show the sects your characters are in. Create a character (or ask an admin to link one) to see them.";
+
 /**
  * The bar at the top. Inside a sect it shows that sect's flavour title and its pages;
- * elsewhere (My characters, Admin, login) a neutral title.
+ * elsewhere (My characters, Admin, login) a neutral title, with the table tabs pointing at
+ * `fallback` (the sect last looked at) or, without any sect, greyed out with the reason.
  */
-export function TopBar({ user, sect, sects }: { user: CurrentUser | null; sect?: SectLite; sects: SectLite[] }) {
+export function TopBar({
+  user,
+  sect,
+  sects,
+  fallback,
+}: {
+  user: CurrentUser | null;
+  sect?: SectLite;
+  sects: SectLite[];
+  fallback?: SectLite | null;
+}) {
+  const tables = sect ?? fallback ?? null;
   const [main, rest] = sect ? splitTitle(sect.title || sect.name) : ["Philadelphia", "Kindred relations"];
   const home = sect ? `/s/${sect.slug}` : "/";
   const isAnyAdmin = !!user && (user.isAdmin || user.adminSectIds.length > 0);
@@ -18,22 +32,30 @@ export function TopBar({ user, sect, sects }: { user: CurrentUser | null; sect?:
       </Link>
       {user && (
         <nav>
-          {sect && (
+          {tables ? (
             <>
-              <Link href={`/s/${sect.slug}`}>Relations</Link>
-              <Link href={`/s/${sect.slug}/sects`}>Sect views</Link>
+              <Link href={`/s/${tables.slug}`} title={sect ? undefined : `Relations table of ${tables.name}`}>
+                Relations
+              </Link>
+              <Link href={`/s/${tables.slug}/sects`} title={sect ? undefined : `What ${tables.name} think of the sects`}>
+                Sect views
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href="/me" className="nav-off" title={NO_SECT}>
+                Relations
+              </Link>
+              <Link href="/me" className="nav-off" title={NO_SECT}>
+                Sect views
+              </Link>
             </>
           )}
           <Link href="/me">My characters</Link>
           {isAnyAdmin && <Link href="/admin">Admin</Link>}
         </nav>
       )}
-      {user && sects.length > 1 && <SectSwitcher sects={sects} current={sect?.slug} />}
-      {user && sects.length === 1 && !sect && (
-        <Link className="btn" href={`/s/${sects[0].slug}`}>
-          {sects[0].name}
-        </Link>
-      )}
+      {user && sects.length > 1 && <SectSwitcher sects={sects} current={tables?.slug} />}
       {user && (
         <div className="who">
           {user.avatarUrl && <img className="avatar" src={user.avatarUrl} alt="" />}

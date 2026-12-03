@@ -216,3 +216,6 @@ form[aria-busy="true"] button[type="submit"] { opacity: .6; cursor: progress; }
 .style-box { margin: .5rem 0 1rem; padding: .6rem .9rem; }
 .style-box > summary { cursor: pointer; font-weight: 600; }
 .style-box[open] > summary { margin-bottom: .25rem; }
+
+/* a top-bar tab that isn't available yet (no sect); the title says why */
+.topbar nav .nav-off { opacity: .55; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }

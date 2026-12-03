@@ -29,7 +29,8 @@ export default async function MyCharactersPage() {
       {chars.length === 0 && (
         <p className="muted">
           You don&apos;t have any characters yet. Create one below, or ask an admin to link a character from the old spreadsheet to your
-          account.
+          account. The Relations and Sect views tabs open once you have a character in a sect: you see the tables of the sects your
+          characters are in.
         </p>
       )}
       <div className="stack">
