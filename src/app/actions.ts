@@ -157,12 +157,12 @@ export async function saveFactionEntry(input: {
 // ---------- updates ----------
 
 /** The notices the Updates page showed (ids, and when it loaded them) are read now. */
-export async function markNoticesRead(ids: string[], shownAt: string): Promise<Result> {
+export async function markNoticesRead(ids: string[], shownAt: string): Promise<{ ok: true; at: number } | { ok: false; error: string }> {
   const user = await requireUser();
   const at = new Date(shownAt);
   if (!Array.isArray(ids) || Number.isNaN(at.getTime())) return { ok: false, error: "Bad request" };
   await markRead(user.id, ids.map(String).slice(0, 500), at);
-  return { ok: true };
+  return { ok: true, at: Date.now() };
 }
 
 // ---------- cross-sect opinions ----------

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CurrentUser } from "@/lib/auth";
 import { splitTitle, type SectLite } from "@/lib/sects";
 import { SectSwitcher } from "./SectSwitcher";
+import { UnreadBadge } from "./Updates";
 
 const NO_SECT = "The tables show the sects your characters are in. Create a character (or ask an admin to link one) to see them.";
 
@@ -68,7 +69,8 @@ export function TopBar({
           )}
           <Link href="/me">My characters</Link>
           <Link prefetch={false} href="/updates" title="Changes to what others wrote about your characters">
-            Updates{unread > 0 && <span className="nav-badge">{unread > 99 ? "99+" : unread}</span>}
+            Updates
+            <UnreadBadge count={unread} at={Date.now()} />
           </Link>
           {isAnyAdmin && <Link href="/admin">Admin</Link>}
         </nav>
