@@ -309,8 +309,9 @@ table.rel td.masked::after { content: ""; position: absolute; left: 18%; right: 
 .my-char { gap: .55rem; }
 .my-char-head .btn.primary { padding: .45rem 1.1rem; }
 .my-char-name:hover { text-decoration: none; opacity: .9; }
-.switch-row { display: inline-flex; gap: .45rem; align-items: center; flex-wrap: wrap; cursor: pointer; }
+.switch-row { display: grid; grid-template-columns: auto 1fr; column-gap: .55rem; row-gap: .05rem; align-items: center; cursor: pointer; width: fit-content; }
 .switch-row input { width: auto; margin: 0; accent-color: var(--accent); }
+.switch-row .switch-note { grid-column: 2; font-size: .8rem; }
 .my-char-more > summary { cursor: pointer; color: var(--muted); font-size: .85rem; width: fit-content; }
 .my-char-more > summary:hover { color: var(--text, inherit); }
 .my-char-more[open] > summary { margin-bottom: .6rem; }
@@ -320,4 +321,4 @@ h2.fold-head { margin: 1.75rem 0 .75rem; }
 .fold-head .fold-btn { width: 100%; }
 .cross-in { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 0 1rem .25rem; margin-top: 1.25rem; }
 .cross-in h2.fold-head { margin-top: .9rem; }
-.my-char-switches { gap: .3rem; }
+.my-char-switches { display: flex; flex-direction: column; gap: .6rem; padding: .15rem 0; }

@@ -91,7 +91,7 @@ export default async function MyCharactersPage() {
                 </div>
               ))}
 
-              <div className="stack my-char-switches">
+              <div className="my-char-switches">
                 {mine.length > 0 && <CrossOptInSwitch characterId={c.id} name={c.name} on={c.crossOptIn} />}
                 <HidePlayerSwitch characterId={c.id} name={c.name} on={c.hidePlayer} />
               </div>

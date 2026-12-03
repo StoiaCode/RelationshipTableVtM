@@ -74,8 +74,8 @@ export function CrossOptInSwitch({ characterId, name, on: saved }: { characterId
         }}
       />
       <span>Take part in cross-sect opinions</span>
-      <span className="muted">
-        {on ? "· shows up in the Cross-sect tables once they have written something" : "· off: other sects don't see this character"}
+      <span className="muted switch-note">
+        {on ? "Shows up in the Cross-sect tables once they have written something." : "Off: other sects don't see this character."}
       </span>
     </label>
   );
@@ -102,7 +102,9 @@ export function HidePlayerSwitch({ characterId, name, on: saved }: { characterId
         }}
       />
       <span>Hide who plays this character</span>
-      <span className="muted">· only you and the admins see &ldquo;Played by&rdquo;</span>
+      <span className="muted switch-note">
+        {on ? "Only you and the admins see \u201cPlayed by\u201d." : "Other players see \u201cPlayed by\u201d on the character page."}
+      </span>
     </label>
   );
 }
