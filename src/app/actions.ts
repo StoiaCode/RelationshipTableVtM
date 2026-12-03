@@ -493,6 +493,7 @@ export async function adminCreateCharacter(form: FormData): Promise<ActionResult
   const ownerId = String(form.get("ownerId") || "") || null;
   const kind = readKind(form.get("kind") ?? "KINDRED");
   if (!kind) return failed("Pick Kindred, ghoul or mortal.");
+  if (ownerId && !(await db.user.findUnique({ where: { id: ownerId } }))) return failed("That player doesn't exist any more.");
   if (ownerId && kind === "KINDRED") {
     const clash = await exclusionConflict(ownerId, sectId);
     if (clash) return failed(`That player already has a Kindred in ${clash}, so they can't also have one in ${sect.name}.`);
