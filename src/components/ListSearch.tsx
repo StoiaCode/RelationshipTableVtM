@@ -65,7 +65,11 @@ export function CollapsibleSect({
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     // a link straight to something in here (e.g. from the Updates page) opens it, without remembering that
-    const target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    let hash = location.hash.slice(1);
+    try {
+      hash = decodeURIComponent(hash);
+    } catch {} // a malformed link: look for it as it is
+    const target = hash ? document.getElementById(hash) : null;
     if (target && ref.current?.contains(target)) {
       requestAnimationFrame(() => target.scrollIntoView());
       return;

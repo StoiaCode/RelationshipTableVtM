@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { toast, UNEXPECTED } from "@/lib/toast";
 import { useRouter } from "next/navigation";
-import { applyImport, previewImport, type PreviewResult } from "@/app/(plain)/admin/importActions";
+import { applyImport, type PreviewResult } from "@/app/(plain)/admin/importActions";
 import type { CellDiff, ImportMode, ImportReport } from "@/lib/sheetImport";
 
 type Preview = Extract<PreviewResult, { ok: true }>;
@@ -100,7 +100,7 @@ export function ImportPanel({
     setDone(null);
     start(async () => {
       try {
-        const res = await previewImport(fd);
+        const res = (await (await fetch("/api/admin/import-preview", { method: "POST", body: fd })).json()) as PreviewResult;
         if (res.ok) setPreview(res);
         else setError(res.error);
       } catch (err) {

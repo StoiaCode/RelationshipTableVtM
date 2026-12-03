@@ -2,10 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: {
-    // large enough for the spreadsheet upload on the Admin page (the current file is ~13 MB)
-    serverActions: { bodySizeLimit: "50mb" },
-  },
+  // Server actions keep Next's default body limit (1 MB). The spreadsheet upload has its own route,
+  // /api/admin/import-preview, which checks the login and size before reading the upload.
 };
 
 export default nextConfig;

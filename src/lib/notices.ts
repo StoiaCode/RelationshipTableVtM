@@ -28,30 +28,38 @@ export async function noteChange(args: {
 }) {
   const { kind, monthKey, sectId, fromId, toId, recipientId, writerId, before, after } = args;
   if (!recipientId || recipientId === writerId || fromId === toId) return;
-  const open = await db.notice.findFirst({
-    where: { userId: recipientId, kind, monthKey, sectId, fromId, toId, readAt: null },
-  });
   const afterData = { afterText: after ? after.text : null, afterTypeIds: after ? after.typeIds : [] };
-  if (open) {
-    const first: Content = open.beforeText === null ? null : { text: open.beforeText, typeIds: open.beforeTypeIds };
-    if (same(first, after)) await db.notice.delete({ where: { id: open.id } });
-    else await db.notice.update({ where: { id: open.id }, data: afterData });
-    return;
-  }
-  if (same(before, after)) return;
-  await db.notice.create({
-    data: {
-      userId: recipientId,
-      kind,
-      monthKey,
-      sectId,
-      fromId,
-      toId,
-      beforeText: before ? before.text : null,
-      beforeTypeIds: before ? before.typeIds : [],
-      ...afterData,
-    },
+  // one at a time per entry, so two saves at once (a double click, two tabs) can't both create a notice
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`notice|${recipientId}|${kind}|${monthKey}|${sectId}|${fromId}|${toId}`}))`;
+    const open = await tx.notice.findFirst({
+      where: { userId: recipientId, kind, monthKey, sectId, fromId, toId, readAt: null },
+    });
+    if (open) {
+      const first: Content = open.beforeText === null ? null : { text: open.beforeText, typeIds: open.beforeTypeIds };
+      // only while still unread: once read (just now, on the Updates page) the change gets a notice of its own
+      const changed = same(first, after)
+        ? await tx.notice.deleteMany({ where: { id: open.id, readAt: null } })
+        : await tx.notice.updateMany({ where: { id: open.id, readAt: null }, data: afterData });
+      if (changed.count) return;
+    }
+    if (same(before, after)) return;
+    await tx.notice.create({
+      data: {
+        userId: recipientId,
+        kind,
+        monthKey,
+        sectId,
+        fromId,
+        toId,
+        beforeText: before ? before.text : null,
+        beforeTypeIds: before ? before.typeIds : [],
+        ...afterData,
+      },
+    });
   });
+  // forget old notices, also of players who never open the Updates page
+  await db.notice.deleteMany({ where: { updatedAt: { lt: new Date(Date.now() - KEEP_DAYS * 24 * 3600 * 1000) } } });
 }
 
 export async function unreadCount(userId: string) {
