@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { revealCrossEntry, setCrossOptIn } from "@/app/actions";
+import { revealCrossEntry, setCrossOptIn, setHidePlayer } from "@/app/actions";
 import { toast, UNEXPECTED } from "@/lib/toast";
 
 type Res = { ok: true } | { ok: false; error: string };
@@ -77,6 +77,32 @@ export function CrossOptInSwitch({ characterId, name, on: saved }: { characterId
       <span className="muted">
         {on ? "· shows up in the Cross-sect tables once they have written something" : "· off: other sects don't see this character"}
       </span>
+    </label>
+  );
+}
+
+/** Hides "Played by" from other players. */
+export function HidePlayerSwitch({ characterId, name, on: saved }: { characterId: string; name: string; on: boolean }) {
+  const [pending, run] = useAction();
+  const [on, setOn] = useState(saved);
+  useEffect(() => setOn(saved), [saved]);
+  return (
+    <label className="switch-row small" aria-busy={pending}>
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={pending}
+        onChange={() => {
+          setOn(!on);
+          run(
+            () => setHidePlayer(characterId, !on),
+            on ? `Others see who plays ${name} again` : `Others don't see who plays ${name}`,
+            () => setOn(on),
+          );
+        }}
+      />
+      <span>Hide who plays this character</span>
+      <span className="muted">· only you and the admins see &ldquo;Played by&rdquo;</span>
     </label>
   );
 }

@@ -72,8 +72,8 @@ export default async function RelationsPage({
           kind="character"
           base={base}
           monthKey={monthKey}
-          rows={chars.map(toGridRow)}
-          cols={chars.map((c) => ({ id: c.id, name: c.name, style: toGridRow(c) }))}
+          rows={chars.map(toGridRow(user.id))}
+          cols={chars.map((c) => ({ id: c.id, name: c.name, style: toGridRow(user.id)(c) }))}
           entries={entries}
           types={types}
           userId={user.id}

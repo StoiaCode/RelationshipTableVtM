@@ -320,3 +320,4 @@ h2.fold-head { margin: 1.75rem 0 .75rem; }
 .fold-head .fold-btn { width: 100%; }
 .cross-in { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 0 1rem .25rem; margin-top: 1.25rem; }
 .cross-in h2.fold-head { margin-top: .9rem; }
+.my-char-switches { gap: .3rem; }

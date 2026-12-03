@@ -44,7 +44,7 @@ export default async function SectViewsPage({
         kind="faction"
         base={`/s/${sect.slug}`}
         monthKey={monthKey}
-        rows={chars.map(toGridRow)}
+        rows={chars.map(toGridRow(user.id))}
         cols={sects.map((f) => ({ id: f.id, name: f.name }))}
         entries={entries}
         types={types}

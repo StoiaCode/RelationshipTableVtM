@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isCurrentMonth, monthLabel, resolveMonth } from "@/lib/months";
 import { getEntries, getFactionEntries, getParticipants, getRelationTypes, listMonthKeys, nameSelect } from "@/lib/data";
-import { canEditCharacter, canManageCharacter, currentSectIds, isCurrentIn, isSectAdmin } from "@/lib/perms";
+import { canEditCharacter, canManageCharacter, currentSectIds, isAdminOfCharacter, isCurrentIn, isSectAdmin } from "@/lib/perms";
 import { allSects, requireSect } from "@/lib/sects";
 import { CharacterName } from "@/components/CharacterName";
 import { EntryEditor } from "@/components/EntryEditor";
@@ -40,6 +40,7 @@ export default async function CharacterPage({
       ...nameSelect,
       playerHint: true,
       crossOptIn: true,
+      hidePlayer: true,
       owner: { select: { displayName: true } },
       memberships: { where: { sectId: sect.id }, select: { sectId: true } },
     },
@@ -151,7 +152,16 @@ export default async function CharacterPage({
         <MonthPicker months={months} value={monthKey} labels={labels} />
       </div>
       <p className="muted">
-        Played by {ch.owner ? ch.owner.displayName : ch.playerHint ? `${ch.playerHint} (not linked to a Discord account yet)` : "nobody yet"}
+        {/* a hidden player is shown only to the player and admins */}
+        {!ch.hidePlayer || isOwner || isAdminOfCharacter(user, ch) ? (
+          <>
+            Played by{" "}
+            {ch.owner ? ch.owner.displayName : ch.playerHint ? `${ch.playerHint} (not linked to a Discord account yet)` : "nobody yet"}
+            {ch.hidePlayer && " (hidden from other players)"}
+          </>
+        ) : (
+          "Player not shown"
+        )}
         {ch.status !== "ACTIVE" && ` · ${ch.status === "DEAD" ? "Deceased" : "Retired"}`}
         {isOwner && " · this is your character"}
       </p>

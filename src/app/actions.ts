@@ -164,6 +164,17 @@ export async function markNoticesRead(): Promise<Result> {
 
 // ---------- cross-sect opinions ----------
 
+/** Whether other players see who plays a character ("Played by" on the character page). */
+export async function setHidePlayer(characterId: string, hide: boolean): Promise<Result> {
+  const user = await requireUser();
+  const ch = await db.character.findUnique({ where: { id: characterId } });
+  if (!ch) return { ok: false, error: "Character not found" };
+  if (!canManageCharacter(user, ch)) return { ok: false, error: "You can't change this character" };
+  await db.character.update({ where: { id: ch.id }, data: { hidePlayer: !!hide } });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 /** Taking part in the cross-sect tables. Turning it off hides everything, deletes nothing. */
 export async function setCrossOptIn(characterId: string, on: boolean): Promise<Result> {
   const user = await requireUser();

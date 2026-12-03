@@ -35,10 +35,16 @@ export type CharLite = {
 /**
  * What may go to the browser about a character in a sect's table. Never the character's current sects:
  * players of a sect someone left must not be able to find out where they went, and players of one of a
- * ghoul's sects aren't told about the other.
+ * ghoul's sects aren't told about the other. The player only for the viewer's own characters (for "Only my
+ * characters"): otherwise it would show which characters share a player, even when the player is hidden.
  */
 export type GridRow = Omit<CharLite, "sectId" | "secondSectId">;
-export const toGridRow = ({ sectId: _sectId, secondSectId: _second, ...row }: CharLite): GridRow => row;
+export const toGridRow =
+  (viewerId: string) =>
+  ({ sectId: _sectId, secondSectId: _second, ...row }: CharLite): GridRow => ({
+    ...row,
+    ownerId: row.ownerId === viewerId ? viewerId : null,
+  });
 
 export type Tone = "POSITIVE" | "NEUTRAL" | "NEGATIVE";
 export type RelType = { id: string; name: string; color: string; textColor: string; archived: boolean; tone: Tone };

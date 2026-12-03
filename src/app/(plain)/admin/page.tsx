@@ -159,7 +159,10 @@ export default async function AdminPage() {
                             <CharacterName c={c} scale={0.7} maxPx={20} />
                           </Link>
                         </td>
-                        <td className="small muted">{c.playerHint ?? ""}</td>
+                        <td className="small muted">
+                          {c.playerHint ?? ""}
+                          {c.hidePlayer && <span className="kind-tag" title="The player asked not to be shown as playing this character">player hidden</span>}
+                        </td>
                         <td>{ownerForm(c)}</td>
                         <td>{deleteForm(c)}</td>
                       </tr>

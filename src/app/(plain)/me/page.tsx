@@ -9,7 +9,7 @@ import { ParticipationToggle } from "@/components/ParticipationToggle";
 import { StyleEditor } from "@/components/StyleEditor";
 import { addSecondSect, changeSect, createCharacter, leaveSect, setKind } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
-import { CrossOptInSwitch } from "@/components/CrossToggles";
+import { CrossOptInSwitch, HidePlayerSwitch } from "@/components/CrossToggles";
 
 const KINDS = [
   { value: "KINDRED", label: "Kindred" },
@@ -91,7 +91,10 @@ export default async function MyCharactersPage() {
                 </div>
               ))}
 
-              {mine.length > 0 && <CrossOptInSwitch characterId={c.id} name={c.name} on={c.crossOptIn} />}
+              <div className="stack my-char-switches">
+                {mine.length > 0 && <CrossOptInSwitch characterId={c.id} name={c.name} on={c.crossOptIn} />}
+                <HidePlayerSwitch characterId={c.id} name={c.name} on={c.hidePlayer} />
+              </div>
 
               <details className="my-char-more">
                 <summary>Kind, sects and month</summary>
