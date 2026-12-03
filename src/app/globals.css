@@ -63,7 +63,7 @@ button.primary, .btn.primary { background: var(--accent); border-color: var(--ac
 button.primary:hover { background: var(--accent-2); }
 button.danger { border-color: var(--danger); color: var(--danger); }
 button:disabled { opacity: .5; cursor: default; }
-input[type=text], input[type=number], input:not([type]), select, textarea {
+input[type=text], input[type=number], input[type=search], input:not([type]), select, textarea {
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border);
   border-radius: 6px; padding: .4rem .55rem;
 }
@@ -245,10 +245,10 @@ table.sect-views td:nth-child(2), table.sect-views td:nth-child(3) { width: 35%;
    wrap inside their column instead of pushing the forms onto two lines. */
 .table-scroll { overflow-x: auto; }
 table.admin-chars { table-layout: fixed; min-width: 900px; }
-table.admin-chars col.c-name { width: 24%; }
-table.admin-chars col.c-hint { width: 16%; }
-table.admin-chars col.c-owner { width: 38%; }
-table.admin-chars col.c-delete { width: 22%; }
+table.admin-chars col.c-name { width: 20%; }
+table.admin-chars col.c-hint { width: 15%; }
+table.admin-chars col.c-owner { width: 45%; }
+table.admin-chars col.c-delete { width: 20%; }
 table.admin-chars td { overflow-wrap: anywhere; }
 .one-line { flex-wrap: nowrap; gap: .5rem; }
 .one-line select[name="ownerId"] { flex: 1; min-width: 0; }
@@ -280,3 +280,13 @@ table.admin-chars td { overflow-wrap: anywhere; }
 .types-editor tr.dragging { opacity: .45; }
 .types-editor tr.archived .chip { opacity: .5; }
 .types-editor tr.dirty-row td { background: rgba(230, 180, 80, .06); }
+
+/* Admin: searchable lists, sects that fold away */
+.list-search { margin: .25rem 0 1rem; }
+.list-search input { width: min(28rem, 100%); }
+.fold-head { margin: 0; }
+.fold-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.fold-btn:hover { border: 0; }
+.fold-btn:disabled { cursor: default; opacity: 1; }
+.fold-arrow { display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+.fold-arrow.open { transform: rotate(90deg); }

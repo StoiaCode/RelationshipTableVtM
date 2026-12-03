@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { CharacterName } from "@/components/CharacterName";
 import { ImportPanel } from "@/components/ImportPanel";
 import { RelationTypesEditor } from "@/components/RelationTypesEditor";
+import { CollapsibleSect, SearchScope } from "@/components/ListSearch";
+import { searchText } from "@/lib/search";
 import { ActionForm } from "@/components/ActionForm";
 import { listMonthKeys } from "@/lib/data";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
@@ -48,6 +50,15 @@ export default async function AdminPage() {
   for (const a of sectAdmins) adminOf.set(a.userId, (adminOf.get(a.userId) ?? new Set()).add(a.sectId));
   const noSect = me.isAdmin ? chars.filter((c) => !c.sectId) : [];
   const sectNames = (c: Char) => currentSectIds(c).map((id) => sectName.get(id)).join(" and ");
+  // what a character can be found by: their name, the spreadsheet's player name, and their player's names
+  const charSearch = (c: Char) => searchText(c.name, c.playerHint, c.owner?.displayName, c.owner?.username);
+  const sectLists = mySects.map((s) => ({
+    sect: s,
+    members: chars.filter((c) => isCurrentIn(c, s.id)),
+    formerly: chars.filter((c) => !isCurrentIn(c, s.id) && c.memberships.some((m) => m.sectId === s.id)),
+  }));
+  const userSearch = (u: (typeof users)[number]) =>
+    searchText(u.displayName, u.username, ...chars.filter((c) => c.ownerId === u.id).map((c) => c.name));
 
   const ownerForm = (c: Char) => (
     <ActionForm key={`${c.ownerId}|${c.status}|${c.kind}`} action={adminUpdateCharacter} className="row one-line">
@@ -102,103 +113,111 @@ export default async function AdminPage() {
         you like. Delete removes a character everywhere. Ghouls and mortals can be around two sects at once and are listed under both;
         the sect pairs one player can&apos;t combine only count Kindred.
       </p>
-      {mySects.map((s) => {
-        const members = chars.filter((c) => isCurrentIn(c, s.id));
-        const formerly = chars.filter((c) => !isCurrentIn(c, s.id) && c.memberships.some((m) => m.sectId === s.id));
-        return (
-          <section key={s.id} className="stack" style={{ marginBottom: "1.5rem" }}>
-            <h3 className="row">
-              <span className="swatch" style={{ background: s.accent }} /> {s.name}
-              <span className="muted small">
-                {members.length} characters{formerly.length > 0 && `, ${formerly.length} who left`}
-              </span>
-            </h3>
-            {members.length + formerly.length === 0 ? (
-              <p className="muted small">Nobody yet.</p>
-            ) : (
-              <div className="table-scroll">
-              <table className="plain admin-chars">
-                <colgroup>
-                  <col className="c-name" />
-                  <col className="c-hint" />
-                  <col className="c-owner" />
-                  <col className="c-delete" />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th>Character</th>
-                    <th>Spreadsheet hint</th>
-                    <th>Owner / status</th>
-                    <th></th>
+      <SearchScope
+        placeholder="Search by character, player or Discord name"
+        texts={[...sectLists.flatMap((l) => [...l.members, ...l.formerly]), ...noSect].map(charSearch)}
+      >
+        {sectLists.map(({ sect: s, members, formerly }) => {
+          return (
+            <CollapsibleSect
+              key={s.id}
+              storageKey={`admin-chars-${s.id}`}
+              texts={[...members, ...formerly].map(charSearch)}
+              title={
+                <>
+                  <span className="swatch" style={{ background: s.accent }} /> {s.name}
+                  <span className="muted small">
+                    {members.length} characters{formerly.length > 0 && `, ${formerly.length} who left`}
+                  </span>
+                </>
+              }
+            >
+              {members.length + formerly.length === 0 ? (
+                <p className="muted small">Nobody yet.</p>
+              ) : (
+                <div className="table-scroll">
+                <table className="plain admin-chars">
+                  <colgroup>
+                    <col className="c-name" />
+                    <col className="c-hint" />
+                    <col className="c-owner" />
+                    <col className="c-delete" />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th>Character</th>
+                      <th>Spreadsheet hint</th>
+                      <th>Owner / status</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((c) => (
+                      <tr key={c.id} data-search={charSearch(c)}>
+                        <td>
+                          <Link prefetch={false} href={`/s/${s.slug}/c/${c.id}`}>
+                            <CharacterName c={c} scale={0.7} maxPx={20} />
+                          </Link>
+                        </td>
+                        <td className="small muted">{c.playerHint ?? ""}</td>
+                        <td>{ownerForm(c)}</td>
+                        <td>{deleteForm(c)}</td>
+                      </tr>
+                    ))}
+                    {formerly.map((c) => (
+                      <tr key={c.id} style={{ opacity: 0.7 }} data-search={charSearch(c)}>
+                        <td>
+                          <Link prefetch={false} href={`/s/${s.slug}/c/${c.id}`}>
+                            <CharacterName c={c} scale={0.7} maxPx={20} />
+                          </Link>
+                        </td>
+                        <td className="small muted">left for {sectNames(c) || "no sect"}</td>
+                        <td className="small muted">{c.owner ? c.owner.displayName : "nobody"} · frozen here</td>
+                        <td>
+                          <ActionForm action={adminRemoveFromSect}>
+                            <input type="hidden" name="id" value={c.id} />
+                            <input type="hidden" name="sectId" value={s.id} />
+                            <button className="danger" type="submit" title={`Take them off ${s.name}'s list with all their entries there`}>
+                              Remove from list
+                            </button>
+                          </ActionForm>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                </div>
+              )}
+            </CollapsibleSect>
+          );
+        })}
+        {noSect.length > 0 && (
+          <CollapsibleSect storageKey="admin-chars-none" texts={noSect.map(charSearch)} title={<>Without a sect</>}>
+            <div className="table-scroll">
+            <table className="plain admin-chars">
+              <colgroup>
+                <col className="c-name" />
+                <col className="c-hint" />
+                <col className="c-owner" />
+                <col className="c-delete" />
+              </colgroup>
+              <tbody>
+                {noSect.map((c) => (
+                  <tr key={c.id} data-search={charSearch(c)}>
+                    <td>
+                      <CharacterName c={c} scale={0.7} maxPx={20} />
+                    </td>
+                    <td className="small muted">{c.playerHint ?? ""}</td>
+                    <td>{ownerForm(c)}</td>
+                    <td>{deleteForm(c)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {members.map((c) => (
-                    <tr key={c.id}>
-                      <td>
-                        <Link prefetch={false} href={`/s/${s.slug}/c/${c.id}`}>
-                          <CharacterName c={c} scale={0.7} maxPx={20} />
-                        </Link>
-                      </td>
-                      <td className="small muted">{c.playerHint ?? ""}</td>
-                      <td>{ownerForm(c)}</td>
-                      <td>{deleteForm(c)}</td>
-                    </tr>
-                  ))}
-                  {formerly.map((c) => (
-                    <tr key={c.id} style={{ opacity: 0.7 }}>
-                      <td>
-                        <Link prefetch={false} href={`/s/${s.slug}/c/${c.id}`}>
-                          <CharacterName c={c} scale={0.7} maxPx={20} />
-                        </Link>
-                      </td>
-                      <td className="small muted">left for {sectNames(c) || "no sect"}</td>
-                      <td className="small muted">{c.owner ? c.owner.displayName : "nobody"} · frozen here</td>
-                      <td>
-                        <ActionForm action={adminRemoveFromSect}>
-                          <input type="hidden" name="id" value={c.id} />
-                          <input type="hidden" name="sectId" value={s.id} />
-                          <button className="danger" type="submit" title={`Take them off ${s.name}'s list with all their entries there`}>
-                            Remove from list
-                          </button>
-                        </ActionForm>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            )}
-          </section>
-        );
-      })}
-      {noSect.length > 0 && (
-        <section className="stack">
-          <h3>Without a sect</h3>
-          <div className="table-scroll">
-          <table className="plain admin-chars">
-            <colgroup>
-              <col className="c-name" />
-              <col className="c-hint" />
-              <col className="c-owner" />
-              <col className="c-delete" />
-            </colgroup>
-            <tbody>
-              {noSect.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <CharacterName c={c} scale={0.7} maxPx={20} />
-                  </td>
-                  <td className="small muted">{c.playerHint ?? ""}</td>
-                  <td>{ownerForm(c)}</td>
-                  <td>{deleteForm(c)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </section>
-      )}
+                ))}
+              </tbody>
+            </table>
+            </div>
+          </CollapsibleSect>
+        )}
+      </SearchScope>
       <ActionForm action={adminCreateCharacter} resetOnSuccess className="row card">
         <strong>Add character</strong>
         <input name="name" placeholder="Name" required />
@@ -331,51 +350,53 @@ export default async function AdminPage() {
             &quot;Everything&quot; makes someone admin of every sect and of this page. Sect admins edit only their sects&apos; characters,
             tables and imports.
           </p>
-          <table className="plain">
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th>Characters</th>
-                <th>Admin of</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => {
-                const theirs = adminOf.get(u.id) ?? new Set<string>();
-                return (
-                  <tr key={u.id}>
-                    <td>
-                      {u.displayName} <span className="muted small">@{u.username}</span>
-                    </td>
-                    <td className="small">
-                      {chars
-                        .filter((c) => c.ownerId === u.id)
-                        .map((c) => `${c.name}${c.sectId ? ` (${sectNames(c)})` : ""}`)
-                        .join(", ")}
-                    </td>
-                    <td>
-                      {u.id === me.id ? (
-                        <span className="muted small">you (everything)</span>
-                      ) : (
-                        <ActionForm key={`${u.isAdmin}|${[...theirs].sort().join()}`} action={adminSetUserAdmin} className="row">
-                          <input type="hidden" name="id" value={u.id} />
-                          <label className="inline small">
-                            <input type="checkbox" name="isAdmin" defaultChecked={u.isAdmin} /> everything
-                          </label>
-                          {sects.map((s) => (
-                            <label key={s.id} className="inline small">
-                              <input type="checkbox" name="sectAdmin" value={s.id} defaultChecked={theirs.has(s.id)} /> {s.name}
+          <SearchScope placeholder="Search by player, Discord or character name" texts={users.map(userSearch)}>
+            <table className="plain">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>Characters</th>
+                  <th>Admin of</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => {
+                  const theirs = adminOf.get(u.id) ?? new Set<string>();
+                  return (
+                    <tr key={u.id} data-search={userSearch(u)}>
+                      <td>
+                        {u.displayName} <span className="muted small">@{u.username}</span>
+                      </td>
+                      <td className="small">
+                        {chars
+                          .filter((c) => c.ownerId === u.id)
+                          .map((c) => `${c.name}${c.sectId ? ` (${sectNames(c)})` : ""}`)
+                          .join(", ")}
+                      </td>
+                      <td>
+                        {u.id === me.id ? (
+                          <span className="muted small">you (everything)</span>
+                        ) : (
+                          <ActionForm key={`${u.isAdmin}|${[...theirs].sort().join()}`} action={adminSetUserAdmin} className="row">
+                            <input type="hidden" name="id" value={u.id} />
+                            <label className="inline small">
+                              <input type="checkbox" name="isAdmin" defaultChecked={u.isAdmin} /> everything
                             </label>
-                          ))}
-                          <button type="submit">Save</button>
-                        </ActionForm>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                            {sects.map((s) => (
+                              <label key={s.id} className="inline small">
+                                <input type="checkbox" name="sectAdmin" value={s.id} defaultChecked={theirs.has(s.id)} /> {s.name}
+                              </label>
+                            ))}
+                            <button type="submit">Save</button>
+                          </ActionForm>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </SearchScope>
         </>
       )}
     </main>
