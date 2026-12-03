@@ -68,6 +68,13 @@ model Character {
   memberships    SectMembership[]
 }
 
+/// Whether a relation type counts as a positive or negative feeling on the Stats page.
+enum Tone {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
 model RelationType {
   id        String  @id @default(cuid())
   name      String  @unique
@@ -75,6 +82,7 @@ model RelationType {
   textColor String  @default("#ffffff")
   sortOrder Int     @default(0)
   archived  Boolean @default(false)
+  tone      Tone    @default(NEUTRAL)
 
   entries        EntryType[]
   factionEntries FactionEntryType[]

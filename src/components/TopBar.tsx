@@ -40,6 +40,9 @@ export function TopBar({
               <Link href={`/s/${tables.slug}/sects`} title={sect ? undefined : `What ${tables.name} think of the sects`}>
                 Sect views
               </Link>
+              <Link href={`/s/${tables.slug}/stats`} title={sect ? undefined : `Stats of ${tables.name}`}>
+                Stats
+              </Link>
             </>
           ) : (
             <>
@@ -48,6 +51,9 @@ export function TopBar({
               </Link>
               <Link href="/me" className="nav-off" title={NO_SECT}>
                 Sect views
+              </Link>
+              <Link href="/me" className="nav-off" title={NO_SECT}>
+                Stats
               </Link>
             </>
           )}

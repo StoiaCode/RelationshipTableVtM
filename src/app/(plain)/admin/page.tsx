@@ -275,7 +275,10 @@ export default async function AdminPage() {
           </ActionForm>
 
           <h2>Relationship types</h2>
-          <p className="small muted">Shared by all sects. Deleting a type that is in use archives it instead, so old months keep their colours.</p>
+          <p className="small muted">
+            Shared by all sects. Deleting a type that is in use archives it instead, so old months keep their colours. The tone
+            decides whether a type counts as a positive or a negative feeling on the Stats pages.
+          </p>
           <table className="plain">
             <thead>
               <tr>
@@ -294,7 +297,7 @@ export default async function AdminPage() {
                   </td>
                   <td>
                     <ActionForm
-                      key={`${t.name}|${t.color}|${t.textColor}|${t.sortOrder}|${t.archived}`}
+                      key={`${t.name}|${t.color}|${t.textColor}|${t.sortOrder}|${t.tone}|${t.archived}`}
                       action={adminSaveRelationType}
                       className="row"
                     >
@@ -306,6 +309,11 @@ export default async function AdminPage() {
                         <input type="checkbox" name="autoText" /> auto text colour
                       </label>
                       <input type="number" name="sortOrder" defaultValue={t.sortOrder} style={{ width: "4rem" }} title="Order" />
+                      <select name="tone" defaultValue={t.tone} title="Counts as positive or negative on the Stats page">
+                        <option value="POSITIVE">positive</option>
+                        <option value="NEUTRAL">neutral</option>
+                        <option value="NEGATIVE">negative</option>
+                      </select>
                       <label className="inline small">
                         <input type="checkbox" name="archived" defaultChecked={t.archived} /> archived
                       </label>
@@ -330,6 +338,11 @@ export default async function AdminPage() {
             <input type="color" name="color" defaultValue="#00ffff" />
             <input type="hidden" name="autoText" value="on" />
             <input type="number" name="sortOrder" defaultValue={types.length} style={{ width: "4rem" }} />
+            <select name="tone" defaultValue={"NEUTRAL"} title="Counts as positive or negative on the Stats page">
+              <option value="POSITIVE">positive</option>
+              <option value="NEUTRAL">neutral</option>
+              <option value="NEGATIVE">negative</option>
+            </select>
             <button className="primary" type="submit">
               Add
             </button>

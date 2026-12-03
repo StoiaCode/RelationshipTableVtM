@@ -20,6 +20,9 @@ think of everyone else, and every month is kept as its own snapshot.
   its admins can take them off the list.
 - **Admins** of everything, or of single sects (appointed by admins of everything).
 - **History page** for any pair of characters, month by month.
+- **Stats page** per sect and month: positive vs negative feelings in the table, most loved / most hated / most loving /
+  biggest hater, who got each relationship type most often, and which sect the members like and hate most (from the
+  sect views). Admins set each relationship type's tone (positive, neutral, negative) on the Admin page.
 
 Stack: Next.js 15, PostgreSQL 17 and Prisma, all in Docker Compose.
 

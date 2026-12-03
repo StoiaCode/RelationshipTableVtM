@@ -319,7 +319,9 @@ export async function adminSaveRelationType(form: FormData): Promise<ActionResul
   if (!name) return failed("Give the type a name.");
   if (!color) return failed("Pick a colour.");
   const textColor = form.get("autoText") === "on" ? contrastText(color) : normalizeHex(form.get("textColor")) ?? contrastText(color);
-  const data = { name, color, textColor, sortOrder, archived: form.get("archived") === "on" };
+  const toneIn = String(form.get("tone") || "NEUTRAL");
+  const tone = toneIn === "POSITIVE" || toneIn === "NEGATIVE" ? toneIn : "NEUTRAL";
+  const data = { name, color, textColor, sortOrder, tone, archived: form.get("archived") === "on" } as const;
   if (id) await db.relationType.update({ where: { id }, data });
   else await db.relationType.create({ data });
   revalidatePath("/", "layout");

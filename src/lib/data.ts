@@ -35,13 +35,14 @@ export type CharLite = {
 export type GridRow = Omit<CharLite, "sectId">;
 export const toGridRow = ({ sectId: _sectId, ...row }: CharLite): GridRow => row;
 
-export type RelType = { id: string; name: string; color: string; textColor: string; archived: boolean };
+export type Tone = "POSITIVE" | "NEUTRAL" | "NEGATIVE";
+export type RelType = { id: string; name: string; color: string; textColor: string; archived: boolean; tone: Tone };
 export type EntryLite = { text: string; typeIds: string[]; legacyColor: string | null };
 
 export async function getRelationTypes(): Promise<RelType[]> {
   return db.relationType.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, color: true, textColor: true, archived: true },
+    select: { id: true, name: true, color: true, textColor: true, archived: true, tone: true },
   });
 }
 

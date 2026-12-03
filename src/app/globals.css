@@ -219,3 +219,24 @@ form[aria-busy="true"] button[type="submit"] { opacity: .6; cursor: progress; }
 
 /* a top-bar tab that isn't available yet (no sect); the title says why */
 .topbar nav .nav-off { opacity: .55; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* Stats page */
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+.awards h3 { margin: 0 0 .2rem; }
+.awards .card > p.small { margin: 0 0 .6rem; }
+.mood-bar { display: flex; height: 1.4rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+.mood-bar > span { flex-basis: 0; }
+.pos { background: #4f9d69; }
+.neu { background: #6f6670; }
+.neg { background: #b8344c; }
+ol.rank { list-style: none; margin: 0; padding: 0; }
+ol.rank li { display: flex; align-items: center; gap: .6rem; padding: .3rem 0; border-bottom: 1px solid var(--border); }
+ol.rank li:last-child { border-bottom: 0; }
+.rank-no { width: 1.4rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rank-who { flex: 1; min-width: 0; }
+.rank-who:hover { text-decoration: none; }
+.rank-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hbar { display: flex; align-items: center; gap: .5rem; min-width: 160px; }
+.hbar > span:not(.hbar-n) { display: block; height: .8rem; border-radius: 3px; }
+.hbar-n { font-variant-numeric: tabular-nums; }
+table.sect-views td:nth-child(2), table.sect-views td:nth-child(3) { width: 35%; }
