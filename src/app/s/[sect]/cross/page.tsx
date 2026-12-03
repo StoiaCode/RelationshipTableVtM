@@ -84,8 +84,8 @@ export default async function CrossPage({
           others&rdquo;.
         </p>
         <p className="notice warn small">
-          Reveal only what is safe to know out of character. A revealed opinion can be read by everyone here and in the writer&apos;s
-          sect: nothing that could be metagamed.
+          Reveal only what is safe to know out of character. Everyone here and in the writer&apos;s sect can read a revealed opinion, so
+          reveal nothing that could be metagamed.
         </p>
       </FoldNotes>
       <div style={{ marginBottom: ".75rem" }}>

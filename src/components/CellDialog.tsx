@@ -36,7 +36,7 @@ function ViewCard(props: {
       </header>
       {e?.hidden ? (
         <p className="muted small masked-note">
-          Has an opinion{to ? ` about ${to.name}` : ""}. Only {to ? `${to.name}'s` : "their"} player can read it, until they reveal it.
+          Has an opinion{to ? ` about ${to.name}` : ""}. Only its two players can read it, until {to ? `${to.name}'s` : "their"} player reveals it.
         </p>
       ) : e ? (
         <>

@@ -50,7 +50,7 @@ export default async function UpdatesPage() {
       <p className="muted small">
         When another player&apos;s character adds, changes or removes their entry about one of your characters, it shows up here: in
         the sect tables, and in the cross-sect tables once your character is in them. Several saves in a row count as one change.
-        So does a &ldquo;What?&rdquo; from another player about one of your entries. Kept for 60 days.
+        When another player asks &ldquo;What?&rdquo; about one of your entries, that shows up here too. Kept for 60 days.
       </p>
       {notices.length === 0 && <p className="muted">Nothing yet.</p>}
       <div className="stack">
