@@ -300,6 +300,11 @@ table.rel td.masked::after { content: ""; position: absolute; left: 18%; right: 
 
 /* Updates */
 .nav-badge { display: inline-block; min-width: 1.2em; margin-left: .3em; padding: 0 .35em; border-radius: 999px; background: var(--accent); color: #fff; font-size: .72rem; line-height: 1.35; text-align: center; vertical-align: 1px; }
+.view-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: .5rem 0 .75rem; border-bottom: 1px solid var(--border); }
+.view-tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: .5rem .8rem; color: var(--muted); font: inherit; font-size: 1.05rem; cursor: pointer; display: inline-flex; align-items: center; gap: .45rem; }
+.view-tab:hover { color: var(--text, inherit); }
+.view-tab.active { color: var(--text, inherit); border-bottom-color: var(--accent); font-weight: 600; }
+.view-tab-count { font-size: .75rem; font-weight: normal; padding: 0 .45em; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
 .notice-item.unread { border-left: 3px solid var(--accent); }
 .new-tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-2, var(--accent)); font-weight: 700; }
 .before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .6rem; }

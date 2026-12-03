@@ -9,6 +9,7 @@ import { allSects, requireSect } from "@/lib/sects";
 import { Grid } from "@/components/Grid";
 import { Legend } from "@/components/Legend";
 import { MonthPicker } from "@/components/MonthPicker";
+import { ViewTabs } from "@/components/ViewTabs";
 
 /**
  * Opinions between this sect's characters and characters of other sects: only those written by or about
@@ -63,6 +64,7 @@ export default async function CrossPage({
   const usRows = us.map((c) => crossGridRow(user, c));
   const themRows = them.map((c) => ({ ...crossGridRow(user, c), sub: sectLabel(c, sectName) }));
   const hidden = Object.values(entries).filter((e) => e.hidden).length;
+  const byUs = shown.filter((e) => ours(e.fromId)).length;
 
   return (
     <main className="wide">
@@ -93,8 +95,13 @@ export default async function CrossPage({
           in and written something.
         </p>
       ) : (
-        <>
-          <h2>What {sect.name} think of the other sects</h2>
+        <ViewTabs
+          storageKey="cross-direction"
+          tabs={[
+            { label: `What ${sect.name} think of the other sects`, count: byUs },
+            { label: `What the other sects think of ${sect.name}`, count: shown.length - byUs },
+          ]}
+        >
           <Grid
             kind="cross"
             base={base}
@@ -106,7 +113,6 @@ export default async function CrossPage({
             userId={user.id}
             editableIds={editableIds}
           />
-          <h2>What the other sects think of {sect.name}</h2>
           <Grid
             kind="cross"
             base={base}
@@ -119,7 +125,7 @@ export default async function CrossPage({
             editableIds={editableIds}
             linkIds={[]}
           />
-        </>
+        </ViewTabs>
       )}
     </main>
   );
