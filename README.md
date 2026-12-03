@@ -36,6 +36,11 @@ think of everyone else, and every month is kept as its own snapshot.
   about one of your characters (in a sect table you can see, or a cross-sect opinion once your character is in those
   tables), with before and after. Several saves in a row are one change; month carry-over and imports don't count.
   Opening the tab marks everything read; notices are kept for 60 days.
+- **"What?" on entries about your characters:** under another player's entry (or cross-sect opinion) about one of your
+  characters you can ask its writer's player "Wrong character?", "We haven't met" or "Not sure what this refers to".
+  Only they see it, on their Updates tab and next to the entry, with your character's name (not yours). It is answered
+  when they change the entry or click *Fine as it is*, and closes with the month. Characters nobody plays yet can't be
+  asked.
 
 Stack: Next.js 15, PostgreSQL 17 and Prisma, all in Docker Compose.
 

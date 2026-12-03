@@ -3,7 +3,7 @@ import { db } from "./db";
 /** What an entry said: null when there was none (or it was removed). */
 export type Content = { text: string; typeIds: string[] } | null;
 
-const same = (a: Content, b: Content) =>
+export const same = (a: Content, b: Content) =>
   a === b || (!!a && !!b && a.text === b.text && [...a.typeIds].sort().join() === [...b.typeIds].sort().join());
 
 const KEEP_DAYS = 60;

@@ -7,7 +7,8 @@ import { requireAdmin, requireAnyAdmin, requireUser, type CurrentUser } from "@/
 import { canEditCharacter, canManageCharacter, isAdminOfCharacter, isCurrentIn, isSectAdmin } from "@/lib/perms";
 import { currentMonthKey, ensureMonth, isCurrentMonth, MONTH_KEY_RE } from "@/lib/months";
 import { crossMonth, shareSect } from "@/lib/cross";
-import { markRead, noteChange } from "@/lib/notices";
+import { markRead, noteChange, same, type Content } from "@/lib/notices";
+import { closeQueriesOnChange, CROSS_SCOPE, isQueryReason } from "@/lib/queries";
 import { exclusionConflict, slugify } from "@/lib/sects";
 import { cleanFontName } from "@/lib/fonts";
 import { contrastText, normalizeHex } from "@/lib/colors";
@@ -98,20 +99,14 @@ export async function saveEntry(input: {
         await tx.entryType.createMany({ data: typeIds.map((typeId) => ({ entryId: entry.id, typeId })) });
     });
   }
+  const before: Content = prev ? { text: prev.text, typeIds: prev.types.map((t) => t.typeId) } : null;
+  const after: Content = removing ? null : { text, typeIds };
   // the player of `to` hears of it, if they can see this table
   const to = await db.character.findUnique({ where: { id: toId }, select: { ownerId: true, sectId: true, secondSectId: true } });
   if (to && isCurrentIn(to, sectId))
-    await noteChange({
-      kind: "SECT",
-      monthKey,
-      sectId,
-      fromId,
-      toId,
-      recipientId: to.ownerId,
-      writerId: from.ownerId,
-      before: prev ? { text: prev.text, typeIds: prev.types.map((t) => t.typeId) } : null,
-      after: removing ? null : { text, typeIds },
-    });
+    await noteChange({ kind: "SECT", monthKey, sectId, fromId, toId, recipientId: to.ownerId, writerId: from.ownerId, before, after });
+  // a "What?" about it is answered by changing it
+  if (!same(before, after)) await closeQueriesOnChange(monthKey, sectId, fromId, toId);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -256,19 +251,13 @@ export async function saveCrossEntry(input: {
       if (typeIds.length) await tx.crossEntryType.createMany({ data: typeIds.map((typeId) => ({ entryId: entry.id, typeId })) });
     });
   }
+  const beforeC: Content = prev ? { text: prev.text, typeIds: prev.types.map((t) => t.typeId) } : null;
+  const afterC: Content = removing ? null : { text, typeIds };
   // only once `to` can see it: they are in the cross-sect tables themself
   if ((await crossMonth(monthKey)).active.has(toId))
-    await noteChange({
-      kind: "CROSS",
-      monthKey,
-      sectId: null,
-      fromId,
-      toId,
-      recipientId: to.ownerId,
-      writerId: from.ownerId,
-      before: prev ? { text: prev.text, typeIds: prev.types.map((t) => t.typeId) } : null,
-      after: removing ? null : { text, typeIds },
-    });
+    await noteChange({ kind: "CROSS", monthKey, sectId: null, fromId, toId, recipientId: to.ownerId, writerId: from.ownerId, before: beforeC, after: afterC });
+  // a "What?" about it is answered by changing it
+  if (!same(beforeC, afterC)) await closeQueriesOnChange(monthKey, CROSS_SCOPE, fromId, toId);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -285,6 +274,104 @@ export async function revealCrossEntry(input: { monthKey: string; fromId: string
   if (!entry) return { ok: false, error: "That opinion is gone" };
   if (entry.to.ownerId !== user.id && !user.isAdmin) return { ok: false, error: `Only ${entry.to.name}'s player can do that` };
   await db.crossEntry.update({ where: { id: entry.id }, data: { revealed: !!input.revealed } });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+// ---------- "What?" questions about entries ----------
+
+/**
+ * The player of the character an entry is about asks its writer's player about it, with one of the fixed
+ * reasons. Only this month's entries, one question per entry (again once the writer has changed it).
+ */
+export async function askAboutEntry(input: {
+  monthKey: string;
+  scope: string;
+  fromId: string;
+  toId: string;
+  reason: string;
+}): Promise<Result> {
+  const user = await requireUser();
+  const { monthKey, scope, fromId, toId, reason } = input;
+  if (!isQueryReason(reason) || typeof scope !== "string" || fromId === toId) return { ok: false, error: "Bad request" };
+  if (!MONTH_KEY_RE.test(monthKey) || !isCurrentMonth(monthKey)) return { ok: false, error: "Only this month's entries can be asked about" };
+  const sel = { name: true, ownerId: true, sectId: true, secondSectId: true } as const;
+  const [from, to] = await Promise.all([
+    db.character.findUnique({ where: { id: fromId }, select: sel }),
+    db.character.findUnique({ where: { id: toId }, select: sel }),
+  ]);
+  if (!from || !to) return { ok: false, error: "Character not found" };
+  if (to.ownerId !== user.id) return { ok: false, error: `Only ${to.name}'s player can ask about this` };
+  if (!from.ownerId) return { ok: false, error: `Nobody plays ${from.name} yet` };
+  if (from.ownerId === user.id) return { ok: false, error: "You wrote that yourself" };
+
+  // the entry as the asker sees it
+  let entry: Content = null;
+  if (scope === CROSS_SCOPE) {
+    const e = (await crossMonth(monthKey)).shown.find((r) => r.fromId === fromId && r.toId === toId);
+    if (e) entry = { text: e.text, typeIds: e.typeIds };
+  } else if (isCurrentIn(to, scope)) {
+    const e = await db.entry.findUnique({
+      where: { monthKey_sectId_fromId_toId: { monthKey, sectId: scope, fromId, toId } },
+      include: { types: true },
+    });
+    if (e) entry = { text: e.text, typeIds: e.types.map((t) => t.typeId) };
+  }
+  if (!entry) return { ok: false, error: "That entry is gone" };
+
+  const sectId = scope === CROSS_SCOPE ? null : scope;
+  const writerId = from.ownerId;
+  const refused = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`query|${monthKey}|${scope}|${fromId}|${toId}`}))`;
+    const prev = await tx.entryQuery.findUnique({ where: { monthKey_scope_fromId_toId: { monthKey, scope, fromId, toId } } });
+    if (prev && prev.closedAs !== "CHANGED")
+      return prev.closedAt ? `${from.name}'s player kept this entry as it is` : "You already asked about this entry";
+    const q = prev
+      ? await tx.entryQuery.update({ where: { id: prev.id }, data: { reason, askedAt: new Date(), closedAt: null, closedAs: null } })
+      : await tx.entryQuery.create({ data: { monthKey, sectId, scope, fromId, toId, reason } });
+    await tx.notice.deleteMany({ where: { queryId: q.id } });
+    await tx.notice.create({
+      data: {
+        userId: writerId,
+        kind: "QUERY",
+        monthKey,
+        sectId,
+        fromId,
+        toId,
+        beforeTypeIds: [],
+        afterText: entry!.text,
+        afterTypeIds: entry!.typeIds,
+        queryId: q.id,
+      },
+    });
+    return null;
+  });
+  if (refused) return { ok: false, error: refused };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** The asker takes their question back while it is open; the writer's notice goes with it. */
+export async function withdrawQuestion(queryId: string): Promise<Result> {
+  const user = await requireUser();
+  const q = await db.entryQuery.findUnique({ where: { id: String(queryId) }, include: { to: { select: { ownerId: true } } } });
+  if (!q || q.to.ownerId !== user.id) return { ok: false, error: "That question is gone" };
+  if (q.closedAt) return { ok: false, error: "It has been answered already" };
+  await db.entryQuery.deleteMany({ where: { id: q.id, closedAt: null } });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** The writer keeps the entry as it is: the question is closed and can't be asked again this month. */
+export async function keepEntry(queryId: string): Promise<Result> {
+  const user = await requireUser();
+  const q = await db.entryQuery.findUnique({ where: { id: String(queryId) }, include: { from: { select: { ownerId: true } } } });
+  if (!q || q.from.ownerId !== user.id) return { ok: false, error: "That question is gone" };
+  if (!isCurrentMonth(q.monthKey)) return { ok: false, error: "That question closed with its month" };
+  await db.$transaction([
+    db.entryQuery.updateMany({ where: { id: q.id, closedAt: null }, data: { closedAt: new Date(), closedAs: "KEPT" } }),
+    db.notice.updateMany({ where: { queryId: q.id, readAt: null }, data: { readAt: new Date() } }),
+  ]);
   revalidatePath("/", "layout");
   return { ok: true };
 }

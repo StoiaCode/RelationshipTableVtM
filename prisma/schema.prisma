@@ -88,6 +88,8 @@ model Character {
   crossTo        CrossEntry[]     @relation("CrossTo")
   noticesFrom    Notice[]         @relation("NoticeFrom")
   noticesTo      Notice[]         @relation("NoticeTo")
+  queriesFrom    EntryQuery[]     @relation("QueryFrom")
+  queriesTo      EntryQuery[]     @relation("QueryTo")
 }
 
 /// Whether a relation type counts as a positive or negative feeling on the Stats page.
@@ -132,6 +134,7 @@ model Faction {
   relEntries     Entry[]
   exclusionsA    SectExclusion[]  @relation("ExclusionA")
   exclusionsB    SectExclusion[]  @relation("ExclusionB")
+  queries        EntryQuery[]
   notices        Notice[]
 }
 
@@ -174,6 +177,7 @@ model Month {
   participations Participation[]
   entries        Entry[]
   factionEntries FactionEntry[]
+  queries        EntryQuery[]
   crossEntries   CrossEntry[]
 }
 
@@ -281,6 +285,8 @@ model CrossEntryType {
 enum NoticeKind {
   SECT
   CROSS
+  // the player of `to` asks `from`'s player about their entry (see EntryQuery)
+  QUERY
 }
 
 /// "Someone's character added, changed or removed their entry about your character", for the Updates tab.
@@ -306,6 +312,48 @@ model Notice {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
   readAt        DateTime?
+  // QUERY notices: the question (withdrawing it removes the notice)
+  queryId       String?
+  query         EntryQuery? @relation(fields: [queryId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+}
+
+enum QueryReason {
+  WRONG_CHARACTER
+  NEVER_MET
+  UNCLEAR
+}
+
+enum QueryClose {
+  // the writer changed the entry: it can be asked about again
+  CHANGED
+  // the writer kept it as it is
+  KEPT
+}
+
+/**
+ * "What?": the player of `to` asks the player of `from` about `from`'s entry about `to`, with one of a few
+ * fixed reasons. Only the writer sees it. One per entry and month.
+ */
+model EntryQuery {
+  id       String      @id @default(cuid())
+  monthKey String
+  month    Month       @relation(fields: [monthKey], references: [key], onDelete: Cascade)
+  // the sect table, or null for a cross-sect opinion
+  sectId   String?
+  sect     Faction?    @relation(fields: [sectId], references: [id], onDelete: Cascade)
+  // sectId, or "cross": one question per entry (a null sectId would not count as equal in the unique index)
+  scope    String
+  fromId   String
+  from     Character   @relation("QueryFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId     String
+  to       Character   @relation("QueryTo", fields: [toId], references: [id], onDelete: Cascade)
+  reason   QueryReason
+  askedAt  DateTime    @default(now())
+  closedAt DateTime?
+  closedAs QueryClose?
+  notices  Notice[]
+
+  @@unique([monthKey, scope, fromId, toId])
 }

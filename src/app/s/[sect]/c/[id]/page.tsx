@@ -19,6 +19,8 @@ import { crossLite, crossMonth, sectLabel, seesCross, shareSect, type CrossChar,
 import { searchText } from "@/lib/search";
 import { CollapsibleSect, SearchScope } from "@/components/ListSearch";
 import { CrossOptInToggle, CrossRevealButton } from "@/components/CrossToggles";
+import { AskAboutEntry, QuestionNote } from "@/components/EntryQuestion";
+import { CROSS_SCOPE, queriesOf, queryState } from "@/lib/queries";
 import type { EntryLite, RelType } from "@/lib/data";
 
 export default async function CharacterPage({
@@ -93,6 +95,27 @@ export default async function CharacterPage({
   const crossGroups = groupBySect(crossOut, sectName, sectOrder);
   const crossIn = x ? x.shown.filter((e) => e.toId === ch.id) : [];
   const mayReveal = ch.ownerId === user.id || user.isAdmin;
+  // "What?" questions: only between the two players, and only about this month's entries
+  const asking = isOwner && isCurrentMonth(monthKey);
+  const queries = asking ? await queriesOf(monthKey, [sect.id, CROSS_SCOPE], ch.id) : new Map();
+  const ask = (scope: string, o: { id: string; name: string; ownerId: string | null }) =>
+    asking &&
+    o.ownerId !== user.id && (
+      <AskAboutEntry
+        monthKey={monthKey}
+        scope={scope}
+        fromId={o.id}
+        toId={ch.id}
+        writer={o.name}
+        state={queryState(queries.get(`${scope}|${o.id}|${ch.id}`))}
+        noPlayer={!o.ownerId}
+      />
+    );
+  // an open question about one of this character's entries, for its writer
+  const asked = (scope: string, o: { id: string; name: string }) => {
+    const q = asking ? queries.get(`${scope}|${ch.id}|${o.id}`) : undefined;
+    return q && !q.closedAt ? <QuestionNote queryId={q.id} asker={o.name} reason={q.reason} /> : null;
+  };
   const unrevealed = crossIn.filter((r) => !r.revealed).length;
   // opinions from other sects about this character: at the top for the player who decides whether to
   // reveal them, under "What others think of them" for everyone else
@@ -125,6 +148,7 @@ export default async function CharacterPage({
                   </span>
                 </div>
               )}
+              {ask(CROSS_SCOPE, o)}
             </div>
           </div>
         );
@@ -272,17 +296,20 @@ export default async function CharacterPage({
                       <Link prefetch={false} href={`${base}/history?from=${ch.id}&to=${o.id}`}>history</Link>
                     </div>
                   </div>
-                  {editable ? (
-                    <EntryEditor
-                      sectId={sect.id}
-                      monthKey={monthKey}
-                      target={{ kind: "character", fromId: ch.id, toId: o.id }}
-                      initial={entries[`${ch.id}|${o.id}`]}
-                      types={types}
-                    />
-                  ) : (
-                    <EntryView e={entries[`${ch.id}|${o.id}`]} typeById={typeById} />
-                  )}
+                  <div className="stack">
+                    {asked(sect.id, o)}
+                    {editable ? (
+                      <EntryEditor
+                        sectId={sect.id}
+                        monthKey={monthKey}
+                        target={{ kind: "character", fromId: ch.id, toId: o.id }}
+                        initial={entries[`${ch.id}|${o.id}`]}
+                        types={types}
+                      />
+                    ) : (
+                      <EntryView e={entries[`${ch.id}|${o.id}`]} typeById={typeById} />
+                    )}
+                  </div>
                 </div>
               ))}
             </CollapsibleSect>
@@ -305,11 +332,14 @@ export default async function CharacterPage({
                         <div className="small muted">Not in the tables until they write something themself.</div>
                       )}
                     </div>
-                    {editable && inCross ? (
-                      <EntryEditor sectId={sect.id} monthKey={monthKey} target={{ kind: "cross", fromId: ch.id, toId: o.id }} initial={e} types={types} />
-                    ) : (
-                      <CrossEntryView e={e} about={o.name} typeById={typeById} />
-                    )}
+                    <div className="stack">
+                      {asked(CROSS_SCOPE, o)}
+                      {editable && inCross ? (
+                        <EntryEditor sectId={sect.id} monthKey={monthKey} target={{ kind: "cross", fromId: ch.id, toId: o.id }} initial={e} types={types} />
+                      ) : (
+                        <CrossEntryView e={e} about={o.name} typeById={typeById} />
+                      )}
+                    </div>
                   </div>
                 ))}
               </CollapsibleSect>
@@ -348,7 +378,10 @@ export default async function CharacterPage({
                       <CharacterName c={o} scale={0.8} maxPx={26} />
                     </Link>
                   </div>
-                  <EntryView e={e} typeById={typeById} />
+                  <div className="stack">
+                    <EntryView e={e} typeById={typeById} />
+                    {ask(sect.id, o)}
+                  </div>
                 </div>
               );
             })}
