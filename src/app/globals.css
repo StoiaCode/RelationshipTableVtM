@@ -316,3 +316,7 @@ table.rel td.masked::after { content: ""; position: absolute; left: 18%; right: 
 .my-char-more[open] > summary { margin-bottom: .6rem; }
 .my-char-more > .stack { padding: .6rem .75rem; border: 1px solid var(--border); border-radius: 6px; gap: .55rem; }
 .more-label { min-width: 7.5rem; }
+h2.fold-head { margin: 1.75rem 0 .75rem; }
+.fold-head .fold-btn { width: 100%; }
+.cross-in { border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 0 1rem .25rem; margin-top: 1.25rem; }
+.cross-in h2.fold-head { margin-top: .9rem; }

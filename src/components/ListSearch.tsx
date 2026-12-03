@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { normSearch as norm } from "@/lib/search";
 
 /**
@@ -47,16 +47,29 @@ export function CollapsibleSect({
   storageKey,
   title,
   texts,
+  heading = "h3",
+  className,
   children,
 }: {
   storageKey: string;
   title: React.ReactNode;
   texts: string[];
+  /** h2 for a page section, h3 (default) for a sect inside a list */
+  heading?: "h2" | "h3";
+  className?: string;
   children: React.ReactNode;
 }) {
   const q = useContext(QueryContext);
+  const Heading = heading;
   const [open, setOpen] = useState(true);
+  const ref = useRef<HTMLElement>(null);
   useEffect(() => {
+    // a link straight to something in here (e.g. from the Updates page) opens it, without remembering that
+    const target = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    if (target && ref.current?.contains(target)) {
+      requestAnimationFrame(() => target.scrollIntoView());
+      return;
+    }
     if (localStorage.getItem(`fold:${storageKey}`) === "closed") setOpen(false);
   }, [storageKey]);
   const toggle = () => {
@@ -67,8 +80,8 @@ export function CollapsibleSect({
   const matches = q ? texts.filter((t) => t.includes(q)).length : texts.length;
   const shown = q ? matches > 0 : open;
   return (
-    <section className="stack fold-sect" hidden={!!q && matches === 0} style={{ marginBottom: "1.25rem" }}>
-      <h3 className="fold-head">
+    <section ref={ref} className={`stack fold-sect${className ? ` ${className}` : ""}`} hidden={!!q && matches === 0} style={{ marginBottom: "1.25rem" }}>
+      <Heading className="fold-head">
         <button type="button" className="fold-btn row" onClick={toggle} aria-expanded={shown} disabled={!!q} title={q ? undefined : open ? "Fold away" : "Show"}>
           <span className={`fold-arrow${shown ? " open" : ""}`} aria-hidden>
             ▸
@@ -76,7 +89,7 @@ export function CollapsibleSect({
           {title}
           {q && <span className="small muted">{`${matches} match${matches === 1 ? "" : "es"}`}</span>}
         </button>
-      </h3>
+      </Heading>
       <div hidden={!shown}>{children}</div>
     </section>
   );

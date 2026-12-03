@@ -92,6 +92,44 @@ export default async function CharacterPage({
   const crossGroups = groupBySect(crossOut, sectName, sectOrder);
   const crossIn = x ? x.shown.filter((e) => e.toId === ch.id) : [];
   const mayReveal = ch.ownerId === user.id || user.isAdmin;
+  const unrevealed = crossIn.filter((r) => !r.revealed).length;
+  // opinions from other sects about this character: at the top for the player who decides whether to
+  // reveal them, under "What others think of them" for everyone else
+  const crossInList = (
+    <>
+      {mayReveal && crossIn.some((r) => !r.revealed) && (
+        <p className="notice warn small">
+          <strong>Before you reveal:</strong> everyone in both sects who takes part can read a revealed opinion. Don&apos;t
+          reveal anything that could be used out of character (secrets, plans, things your character would never say aloud).
+          When in doubt, leave it hidden.
+        </p>
+      )}
+      {crossIn.map((r) => {
+        const o = x!.byId.get(r.fromId)!;
+        return (
+          <div className="entry" key={o.id} id={`xfrom-${o.id}`}>
+            <div className="who stack">
+              <CharacterName c={o} scale={0.8} maxPx={26} />
+              <div className="small muted">{sectLabel(o, sectName)}</div>
+            </div>
+            <div className="stack">
+              <CrossEntryView e={crossLite(user, r, x!.byId)} about={ch.name} typeById={typeById} />
+              {mayReveal && (
+                <div className="row">
+                  <CrossRevealButton monthKey={monthKey} fromId={r.fromId} toId={r.toId} revealed={r.revealed} />
+                  <span className="small muted">
+                    {r.revealed
+                      ? "Everyone who sees this cell can read it."
+                      : "Only you and its writer's player can read it; others see that there is an opinion."}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
   const ownTexts = others.map((o) => searchText(o.name));
   const style = {
     name: ch.name,
@@ -153,6 +191,26 @@ export default async function CharacterPage({
 
       {playing && (
         <>
+          {crossIn.length > 0 && mayReveal && (
+            <CollapsibleSect
+              heading="h2"
+              storageKey="char-cross-in"
+              className="cross-in"
+              texts={[]}
+              title={
+                <>
+                  From other sects{" "}
+                  <span className="small muted">
+                    {crossIn.length} opinion{crossIn.length === 1 ? "" : "s"}
+                    {unrevealed > 0 && ` · ${unrevealed} not revealed`}
+                  </span>
+                </>
+              }
+            >
+              {crossInList}
+            </CollapsibleSect>
+          )}
+
           <h2>How they see themself</h2>
           <div id={`to-${ch.id}`}>
             {editable ? (
@@ -248,81 +306,53 @@ export default async function CharacterPage({
             ))}
           </SearchScope>
 
-          <h2>On the sects</h2>
-          {sects.map((f) => (
-            <div className="entry" key={f.id} id={`sect-${f.id}`}>
-              <div className="who">
-                <strong>{f.name}</strong>
-              </div>
-              {editable ? (
-                <EntryEditor
-                  sectId={sect.id}
-                  monthKey={monthKey}
-                  target={{ kind: "faction", characterId: ch.id, factionId: f.id }}
-                  initial={fEntries[`${ch.id}|${f.id}`]}
-                  types={types}
-                />
-              ) : (
-                <EntryView e={fEntries[`${ch.id}|${f.id}`]} typeById={typeById} />
-              )}
-            </div>
-          ))}
-
-          <h2>What others think of them</h2>
-          {others.map((o) => {
-            const e = entries[`${o.id}|${ch.id}`];
-            if (!e) return null;
-            return (
-              <div className="entry" key={o.id} id={`from-${o.id}`}>
+          <CollapsibleSect heading="h2" storageKey="char-on-sects" title="On the sects" texts={[]}>
+            {sects.map((f) => (
+              <div className="entry" key={f.id} id={`sect-${f.id}`}>
                 <div className="who">
-                  <Link prefetch={false} href={`${base}/c/${o.id}?m=${monthKey}`}>
-                    <CharacterName c={o} scale={0.8} maxPx={26} />
-                  </Link>
+                  <strong>{f.name}</strong>
                 </div>
-                <EntryView e={e} typeById={typeById} />
+                {editable ? (
+                  <EntryEditor
+                    sectId={sect.id}
+                    monthKey={monthKey}
+                    target={{ kind: "faction", characterId: ch.id, factionId: f.id }}
+                    initial={fEntries[`${ch.id}|${f.id}`]}
+                    types={types}
+                  />
+                ) : (
+                  <EntryView e={fEntries[`${ch.id}|${f.id}`]} typeById={typeById} />
+                )}
               </div>
-            );
-          })}
-          {!others.some((o) => entries[`${o.id}|${ch.id}`]) && (
-            <p className="muted">Nobody {crossIn.length > 0 ? `in ${sect.name} ` : ""}has written about them yet.</p>
-          )}
+            ))}
+          </CollapsibleSect>
 
-          {crossIn.length > 0 && (
-            <>
-              <h3>From other sects</h3>
-              {mayReveal && crossIn.some((r) => !r.revealed) && (
-                <p className="notice warn small">
-                  <strong>Before you reveal:</strong> everyone in both sects who takes part can read a revealed opinion. Don&apos;t
-                  reveal anything that could be used out of character (secrets, plans, things your character would never say aloud).
-                  When in doubt, leave it hidden.
-                </p>
-              )}
-              {crossIn.map((r) => {
-                const o = x!.byId.get(r.fromId)!;
-                return (
-                  <div className="entry" key={o.id} id={`xfrom-${o.id}`}>
-                    <div className="who stack">
+          <CollapsibleSect heading="h2" storageKey="char-from-others" title="What others think of them" texts={[]}>
+            {others.map((o) => {
+              const e = entries[`${o.id}|${ch.id}`];
+              if (!e) return null;
+              return (
+                <div className="entry" key={o.id} id={`from-${o.id}`}>
+                  <div className="who">
+                    <Link prefetch={false} href={`${base}/c/${o.id}?m=${monthKey}`}>
                       <CharacterName c={o} scale={0.8} maxPx={26} />
-                      <div className="small muted">{sectLabel(o, sectName)}</div>
-                    </div>
-                    <div className="stack">
-                      <CrossEntryView e={crossLite(user, r, x!.byId)} about={ch.name} typeById={typeById} />
-                      {mayReveal && (
-                        <div className="row">
-                          <CrossRevealButton monthKey={monthKey} fromId={r.fromId} toId={r.toId} revealed={r.revealed} />
-                          <span className="small muted">
-                            {r.revealed
-                              ? "Everyone who sees this cell can read it."
-                              : "Only you and its writer's player can read it; others see that there is an opinion."}
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                    </Link>
                   </div>
-                );
-              })}
-            </>
-          )}
+                  <EntryView e={e} typeById={typeById} />
+                </div>
+              );
+            })}
+            {!others.some((o) => entries[`${o.id}|${ch.id}`]) && (
+              <p className="muted">Nobody {crossIn.length > 0 ? `in ${sect.name} ` : ""}has written about them yet.</p>
+            )}
+
+            {crossIn.length > 0 && !mayReveal && (
+              <>
+                <h3>From other sects</h3>
+                {crossInList}
+              </>
+            )}
+          </CollapsibleSect>
         </>
       )}
 
