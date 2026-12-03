@@ -10,8 +10,9 @@ export function SectSwitcher({ sects, current }: { sects: SectLite[]; current?: 
   const path = usePathname();
   return (
     <label className="inline sect-switch">
-      <span className="muted small">Sect</span>
       <select
+        aria-label="Sect"
+        title="Switch sect"
         value={current ?? ""}
         onChange={(e) => {
           const slug = e.target.value;
@@ -21,7 +22,11 @@ export function SectSwitcher({ sects, current }: { sects: SectLite[]; current?: 
           if (!path.startsWith("/s/")) {
             document.cookie = `${LAST_SECT_COOKIE}=${encodeURIComponent(slug)}; path=/; max-age=31536000; samesite=lax`;
             router.refresh();
-          } else router.push(path.endsWith("/sects") ? `/s/${slug}/sects` : `/s/${slug}`);
+          } else {
+            // the same tab in the other sect (character and history pages don't carry over)
+            const tab = path.match(/^\/s\/[^/]+\/(sects|stats|cross)$/)?.[1];
+            router.push(tab ? `/s/${slug}/${tab}` : `/s/${slug}`);
+          }
         }}
       >
         {!current && <option value="">choose…</option>}

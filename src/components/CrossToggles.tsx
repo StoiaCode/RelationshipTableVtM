@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { revealCrossEntry, setCrossOptIn } from "@/app/actions";
 import { toast, UNEXPECTED } from "@/lib/toast";
 
@@ -8,15 +8,19 @@ type Res = { ok: true } | { ok: false; error: string };
 
 function useAction() {
   const [pending, start] = useTransition();
-  const run = (fn: () => Promise<Res>, okText: string) =>
+  const run = (fn: () => Promise<Res>, okText: string, onFail?: () => void) =>
     start(async () => {
       try {
         const res = await fn();
         if (res.ok) toast.ok(okText);
-        else toast.error(res.error);
+        else {
+          toast.error(res.error);
+          onFail?.();
+        }
       } catch (err) {
         console.error(err);
         toast.error(UNEXPECTED);
+        onFail?.();
       }
     });
   return [pending, run] as const;
@@ -44,6 +48,36 @@ export function CrossOptInToggle({ characterId, name, on }: { characterId: strin
     >
       {on ? "Turn cross-sect opinions off" : "Take part in cross-sect opinions"}
     </button>
+  );
+}
+
+/** The same as a small switch, for the My characters page. */
+export function CrossOptInSwitch({ characterId, name, on: saved }: { characterId: string; name: string; on: boolean }) {
+  const [pending, run] = useAction();
+  // flips at once; goes back if saving fails
+  const [on, setOn] = useState(saved);
+  useEffect(() => setOn(saved), [saved]);
+  return (
+    <label className="switch-row small" aria-busy={pending}>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={on}
+        disabled={pending}
+        onChange={() => {
+          setOn(!on);
+          run(
+            () => setCrossOptIn(characterId, !on),
+            on ? `Cross-sect opinions off for ${name}` : `Cross-sect opinions on for ${name}`,
+            () => setOn(on),
+          );
+        }}
+      />
+      <span>Take part in cross-sect opinions</span>
+      <span className="muted">
+        {on ? "· shows up in the Cross-sect tables once they have written something" : "· off: other sects don't see this character"}
+      </span>
+    </label>
   );
 }
 

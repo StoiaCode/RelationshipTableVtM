@@ -36,7 +36,7 @@ h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
 }
 .brand { font-family: "Cinzel", Georgia, serif; font-size: 1.15rem; color: var(--text); font-weight: 700; }
 .brand span { color: var(--accent-2); }
-.topbar nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+.topbar nav { display: flex; gap: .9rem; flex-wrap: wrap; }
 .topbar nav a { color: var(--muted); }
 .topbar nav a:hover { color: var(--text); text-decoration: none; }
 .topbar .who { margin-left: auto; display: flex; align-items: center; gap: .6rem; color: var(--muted); }
@@ -261,7 +261,6 @@ table.admin-chars td { overflow-wrap: anywhere; }
   font: 600 .55em/1.5 system-ui, sans-serif; font-style: normal; letter-spacing: .06em; text-transform: uppercase;
   border: 1px solid currentColor; border-radius: 3px; opacity: .75;
 }
-.my-char .my-sect { padding-top: .5rem; border-top: 1px solid var(--border); }
 
 /* Character page: the player's own numbers */
 .char-stats h3 { margin: 0 0 .4rem; font-size: 1rem; }
@@ -305,3 +304,15 @@ table.rel td.masked::after { content: ""; position: absolute; left: 18%; right: 
 .new-tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-2, var(--accent)); font-weight: 700; }
 .before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .6rem; }
 @media (max-width: 700px) { .before-after { grid-template-columns: 1fr; } }
+
+/* My characters */
+.my-char { gap: .55rem; }
+.my-char-head .btn.primary { padding: .45rem 1.1rem; }
+.my-char-name:hover { text-decoration: none; opacity: .9; }
+.switch-row { display: inline-flex; gap: .45rem; align-items: center; flex-wrap: wrap; cursor: pointer; }
+.switch-row input { width: auto; margin: 0; accent-color: var(--accent); }
+.my-char-more > summary { cursor: pointer; color: var(--muted); font-size: .85rem; width: fit-content; }
+.my-char-more > summary:hover { color: var(--text, inherit); }
+.my-char-more[open] > summary { margin-bottom: .6rem; }
+.my-char-more > .stack { padding: .6rem .75rem; border: 1px solid var(--border); border-radius: 6px; gap: .55rem; }
+.more-label { min-width: 7.5rem; }

@@ -9,7 +9,7 @@ import { ParticipationToggle } from "@/components/ParticipationToggle";
 import { StyleEditor } from "@/components/StyleEditor";
 import { addSecondSect, changeSect, createCharacter, leaveSect, setKind } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
-import { CrossOptInToggle } from "@/components/CrossToggles";
+import { CrossOptInSwitch } from "@/components/CrossToggles";
 
 const KINDS = [
   { value: "KINDRED", label: "Kindred" },
@@ -49,101 +49,110 @@ export default async function MyCharactersPage() {
             .map((id) => sectById.get(id))
             .filter((s) => !!s);
           const others = sects.filter((s) => !mine.some((m) => m.id === s.id));
+          const playingIn = (id: string) => c.participations.some((p) => p.sectId === id);
+          const active = c.status === "ACTIVE";
+          const sitting = active ? mine.filter((s) => !playingIn(s.id)) : [];
           return (
             <div key={c.id} className="card stack my-char">
-              <div className="row">
-                <CharacterName c={c} scale={0.9} maxPx={32} />
+              <div className="row my-char-head">
+                {mine[0] ? (
+                  <Link prefetch={false} href={`/s/${mine[0].slug}/c/${c.id}`} className="my-char-name">
+                    <CharacterName c={c} scale={0.9} maxPx={32} />
+                  </Link>
+                ) : (
+                  <CharacterName c={c} scale={0.9} maxPx={32} />
+                )}
                 <span className="spacer" />
-                <ActionForm action={setKind} className="row" key={c.kind}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <select name="kind" defaultValue={c.kind} aria-label="Kindred, ghoul or mortal">
-                    {KINDS.map((k) => (
-                      <option key={k.value} value={k.value}>
-                        {k.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button type="submit">Save</button>
-                </ActionForm>
+                {mine.map((s) => (
+                  <Link key={s.id} prefetch={false} className="btn primary" href={`/s/${s.slug}/c/${c.id}`}>
+                    {mine.length > 1 ? `Open in ${s.name}` : "Open"}
+                  </Link>
+                ))}
+              </div>
+              <div className="small muted">
+                {mine.length === 0 ? "Not in any sect yet." : mine.map((s) => s.name).join(" & ")}
+                {active &&
+                  mine.length > 0 &&
+                  (sitting.length === 0
+                    ? ` · playing in ${monthLabel(key)}`
+                    : sitting.length === mine.length
+                      ? " · not playing this month"
+                      : ` · playing in ${mine.find((s) => playingIn(s.id))!.name} this month`)}
+                {!active && ` · ${c.status === "DEAD" ? "Deceased" : "Retired"}`}
               </div>
 
-              {mine.length === 0 && <p className="muted small">Not in any sect. Pick one below.</p>}
-              {mine.map((s) => {
-                const playing = c.participations.some((p) => p.sectId === s.id);
-                const href = `/s/${s.slug}/c/${c.id}`;
-                return (
-                  <div key={s.id} className="row my-sect">
-                    <span className="sect-name">{s.name}</span>
-                    <span className="muted small">{playing ? `Playing in ${monthLabel(key)}` : "Not playing this month"}</span>
-                    <span className="spacer" />
-                    {c.status === "ACTIVE" && (
-                      <ParticipationToggle characterId={c.id} sectId={s.id} monthKey={key} on={playing} label="this month" />
-                    )}
-                    <Link prefetch={false} className="btn" href={href}>
-                      Open
-                    </Link>
-                    {mine.length > 1 && (
-                      <ActionForm action={leaveSect}>
-                        <input type="hidden" name="id" value={c.id} />
-                        <input type="hidden" name="sectId" value={s.id} />
-                        <button type="submit" title={`Stop being around ${s.name}. ${s.name} keeps them on its list, as before.`}>
-                          Leave {s.name}
-                        </button>
-                      </ActionForm>
-                    )}
-                  </div>
-                );
-              })}
-
-              {mine.length > 0 && (
-                <div className="row my-sect">
-                  <span className="sect-name">Cross-sect opinions</span>
-                  <span className="muted small">
-                    {c.crossOptIn ? "On: in the cross-sect tables once they have written something" : "Off"}
-                  </span>
+              {/* only what needs doing: a sect to join, a month to join */}
+              {mine.length === 0 && <SectPicker id={c.id} sects={others} label="Join sect" />}
+              {sitting.map((s) => (
+                <div key={s.id} className="row notice small">
+                  <span>Not playing in {s.name} this month, so not in its table.</span>
                   <span className="spacer" />
-                  <CrossOptInToggle characterId={c.id} name={c.name} on={c.crossOptIn} />
+                  <ParticipationToggle characterId={c.id} sectId={s.id} monthKey={key} on={false} label="this month" />
                 </div>
-              )}
+              ))}
 
-              {mine.length < 2 && others.length > 0 && (
-                <div className="row">
-                  <ActionForm action={changeSect} className="row" key={`move-${c.sectId ?? "none"}`}>
+              {mine.length > 0 && <CrossOptInSwitch characterId={c.id} name={c.name} on={c.crossOptIn} />}
+
+              <details className="my-char-more">
+                <summary>Kind, sects and month</summary>
+                <div className="stack">
+                  <ActionForm action={setKind} className="row" key={c.kind}>
+                    <span className="muted small more-label">Kind</span>
                     <input type="hidden" name="id" value={c.id} />
-                    <select name="sectId" defaultValue="" aria-label="Sect" required>
-                      <option value="" disabled>
-                        {mine.length ? "move to…" : "sect…"}
-                      </option>
-                      {others.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
+                    <select name="kind" defaultValue={c.kind} aria-label="Kindred, ghoul or mortal">
+                      {KINDS.map((k) => (
+                        <option key={k.value} value={k.value}>
+                          {k.label}
                         </option>
                       ))}
                     </select>
-                    <button type="submit" title="Move the character to the chosen sect">
-                      {mine.length ? "Change sect" : "Join sect"}
-                    </button>
+                    <button type="submit">Save</button>
                   </ActionForm>
-                  {!kindred && mine.length === 1 && (
-                    <ActionForm action={addSecondSect} className="row" key={`add-${c.sectId}`}>
-                      <input type="hidden" name="id" value={c.id} />
-                      <select name="sectId" defaultValue="" aria-label="Second sect" required>
-                        <option value="" disabled>
-                          also around…
-                        </option>
-                        {others.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                      <button type="submit" title="Keep the current sect and be around this one as well">
-                        Add second sect
-                      </button>
-                    </ActionForm>
+
+                  {mine.map((s) => (
+                    <div key={s.id} className="row">
+                      <span className="muted small more-label">{s.name}</span>
+                      {active && playingIn(s.id) && (
+                        <ParticipationToggle characterId={c.id} sectId={s.id} monthKey={key} on label="this month" />
+                      )}
+                      {mine.length > 1 && (
+                        <ActionForm action={leaveSect}>
+                          <input type="hidden" name="id" value={c.id} />
+                          <input type="hidden" name="sectId" value={s.id} />
+                          <button type="submit" title={`Stop being around ${s.name}. ${s.name} keeps them on its list, as before.`}>
+                            Leave {s.name}
+                          </button>
+                        </ActionForm>
+                      )}
+                    </div>
+                  ))}
+
+                  {mine.length > 0 && mine.length < 2 && others.length > 0 && (
+                    <div className="row">
+                      <span className="muted small more-label">Sect</span>
+                      <SectPicker id={c.id} sects={others} label="Change sect" />
+                      {!kindred && (
+                        <ActionForm action={addSecondSect} className="row" key={`add-${c.sectId}`}>
+                          <input type="hidden" name="id" value={c.id} />
+                          <select name="sectId" defaultValue="" aria-label="Second sect" required>
+                            <option value="" disabled>
+                              also around…
+                            </option>
+                            {others.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button type="submit" title="Keep the current sect and be around this one as well">
+                            Add second sect
+                          </button>
+                        </ActionForm>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
+              </details>
             </div>
           );
         })}
@@ -211,5 +220,27 @@ export default async function MyCharactersPage() {
         </StyleEditor>
       </div>
     </main>
+  );
+}
+
+/** Joining a sect (for a character without one) or moving to another. */
+function SectPicker({ id, sects, label }: { id: string; sects: { id: string; name: string }[]; label: string }) {
+  return (
+    <ActionForm action={changeSect} className="row">
+      <input type="hidden" name="id" value={id} />
+      <select name="sectId" defaultValue="" aria-label="Sect" required>
+        <option value="" disabled>
+          {label === "Join sect" ? "sect…" : "move to…"}
+        </option>
+        {sects.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+      <button type="submit" title="Move the character to the chosen sect">
+        {label}
+      </button>
+    </ActionForm>
   );
 }
