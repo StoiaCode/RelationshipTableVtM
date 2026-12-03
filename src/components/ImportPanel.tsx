@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { applyImport, previewImport, type PreviewResult } from "@/app/admin/importActions";
+import { applyImport, previewImport, type PreviewResult } from "@/app/(plain)/admin/importActions";
 import type { CellDiff, ImportMode, ImportReport } from "@/lib/sheetImport";
 
 type Preview = Extract<PreviewResult, { ok: true }>;
@@ -51,9 +51,11 @@ function Summary({ r }: { r: ImportReport }) {
         Relations: <strong>{r.entries.added}</strong> new, {r.entries.same} already the same, {r.entries.differing.length} differ from the site
       </li>
       <li>
-        Sects: <strong>{r.sects.added}</strong> new, {r.sects.same} already the same, {r.sects.differing.length} differ
-        {r.sects.newSects.length > 0 && <> · new sects: {r.sects.newSects.join(", ")}</>}
+        Sect views: <strong>{r.sects.added}</strong> new, {r.sects.same} already the same, {r.sects.differing.length} differ
       </li>
+      {r.sects.unknownSects.length > 0 && (
+        <li className="muted">Sect columns that match no sect on the site (skipped): {r.sects.unknownSects.join(", ")}</li>
+      )}
       {r.sects.unknownNames.length > 0 && (
         <li className="muted">Skipped on the Sects sheet (name not in the grid): {r.sects.unknownNames.join(", ")}</li>
       )}
@@ -62,18 +64,30 @@ function Summary({ r }: { r: ImportReport }) {
   );
 }
 
-export function ImportPanel({ months, defaultMonth }: { months: { key: string; label: string }[]; defaultMonth: string }) {
+export function ImportPanel({
+  sects,
+  months,
+  defaultMonth,
+}: {
+  sects: { id: string; name: string }[];
+  months: { key: string; label: string }[];
+  defaultMonth: string;
+}) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [month, setMonth] = useState(defaultMonth);
+  const [sect, setSect] = useState(sects.length === 1 ? sects[0].id : "");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [mode, setMode] = useState<ImportMode>("fill");
   const [done, setDone] = useState<ImportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  function runPreview(opts: { sheet?: string; month?: string; reuse?: boolean }) {
+  function runPreview(opts: { sheet?: string; month?: string; sect?: string; reuse?: boolean }) {
     const fd = new FormData();
+    const sectId = opts.sect ?? sect;
+    if (!sectId) return setError("Choose the sect this spreadsheet belongs to.");
+    fd.set("sect", sectId);
     fd.set("month", opts.month ?? month);
     if (opts.sheet) fd.set("sheet", opts.sheet);
     const file = fileRef.current?.files?.[0];
@@ -93,7 +107,7 @@ export function ImportPanel({ months, defaultMonth }: { months: { key: string; l
   function apply() {
     if (!preview) return;
     start(async () => {
-      const res = await applyImport({ draftId: preview.draftId, month, mode });
+      const res = await applyImport({ draftId: preview.draftId, sect, month, mode });
       if (res.ok) {
         setDone(res.report);
         setPreview(null);
@@ -114,6 +128,23 @@ export function ImportPanel({ months, defaultMonth }: { months: { key: string; l
       </p>
       <div className="row">
         <input ref={fileRef} type="file" accept=".xlsx" onChange={() => setPreview(null)} />
+        <label className="inline">
+          sheet of
+          <select
+            value={sect}
+            onChange={(e) => {
+              setSect(e.target.value);
+              if (preview) runPreview({ sect: e.target.value, reuse: true, sheet: preview.report.sheet });
+            }}
+          >
+            {sects.length !== 1 && <option value="">choose a sect…</option>}
+            {sects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="inline">
           into
           <select
@@ -150,7 +181,7 @@ export function ImportPanel({ months, defaultMonth }: { months: { key: string; l
           )}
           <div>
             <strong>
-              Sheet &quot;{r.sheet}&quot; into {months.find((m) => m.key === month)?.label ?? month}
+              Sheet &quot;{r.sheet}&quot; into {sects.find((s) => s.id === sect)?.name}, {months.find((m) => m.key === month)?.label ?? month}
             </strong>
             <Summary r={r} />
           </div>

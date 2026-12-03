@@ -4,6 +4,7 @@ export const nameSelect = {
   id: true,
   name: true,
   ownerId: true,
+  sectId: true,
   status: true,
   nameFont: true,
   nameSize: true,
@@ -17,6 +18,7 @@ export type CharLite = {
   id: string;
   name: string;
   ownerId: string | null;
+  sectId: string | null;
   status: string;
   nameFont: string | null;
   nameSize: number;
@@ -25,6 +27,13 @@ export type CharLite = {
   nameColor: string | null;
   nameBg: string | null;
 };
+
+/**
+ * What may go to the browser about a character in a sect's table. Never the character's current sect:
+ * players of a sect someone left must not be able to find out where they went.
+ */
+export type GridRow = Omit<CharLite, "sectId">;
+export const toGridRow = ({ sectId: _sectId, ...row }: CharLite): GridRow => row;
 
 export type RelType = { id: string; name: string; color: string; textColor: string; archived: boolean };
 export type EntryLite = { text: string; typeIds: string[]; legacyColor: string | null };
@@ -36,9 +45,9 @@ export async function getRelationTypes(): Promise<RelType[]> {
   });
 }
 
-export async function getParticipants(monthKey: string): Promise<CharLite[]> {
+export async function getParticipants(monthKey: string, sectId: string): Promise<CharLite[]> {
   const parts = await db.participation.findMany({
-    where: { monthKey },
+    where: { monthKey, sectId },
     include: { character: { select: { ...nameSelect, sortOrder: true } } },
   });
   return parts
@@ -47,18 +56,18 @@ export async function getParticipants(monthKey: string): Promise<CharLite[]> {
     .map(({ sortOrder: _s, ...c }) => c);
 }
 
-/** All entries of a month keyed "fromId|toId". */
-export async function getEntries(monthKey: string): Promise<Record<string, EntryLite>> {
-  const rows = await db.entry.findMany({ where: { monthKey }, include: { types: true } });
+/** All entries of one sect's table in a month, keyed "fromId|toId". */
+export async function getEntries(monthKey: string, sectId: string): Promise<Record<string, EntryLite>> {
+  const rows = await db.entry.findMany({ where: { monthKey, sectId }, include: { types: true } });
   const out: Record<string, EntryLite> = {};
   for (const e of rows)
     out[`${e.fromId}|${e.toId}`] = { text: e.text, typeIds: e.types.map((t) => t.typeId), legacyColor: e.legacyColor };
   return out;
 }
 
-/** Faction entries of a month keyed "characterId|factionId". */
-export async function getFactionEntries(monthKey: string): Promise<Record<string, EntryLite>> {
-  const rows = await db.factionEntry.findMany({ where: { monthKey }, include: { types: true } });
+/** Entries of one sect's sect page in a month, keyed "characterId|factionId". */
+export async function getFactionEntries(monthKey: string, sectId: string): Promise<Record<string, EntryLite>> {
+  const rows = await db.factionEntry.findMany({ where: { monthKey, sectId }, include: { types: true } });
   const out: Record<string, EntryLite> = {};
   for (const e of rows)
     out[`${e.characterId}|${e.factionId}`] = {

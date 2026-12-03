@@ -4,7 +4,9 @@
  * Only visible sheets are read: the relations grid (by default the last visible sheet that isn't
  * "Sects", "Who plays Who" or "Quick Reference"), "Sects" and "Who plays Who". Hidden sheets are ignored.
  *
- * Importing never deletes anything. Characters are matched by name; new ones are created.
+ * Every sect has its own spreadsheet: an import goes into one sect's table and sect page.
+ * Importing never deletes anything. Characters are matched by name against that sect's list;
+ * new ones are created in that sect. Sect columns are matched to existing sects by name.
  * Mode "fill" only adds cells the site doesn't have yet. Mode "sheet" also overwrites cells whose text
  * or colour differs from the site.
  */
@@ -192,7 +194,7 @@ export type ImportReport = {
   newCharacters: string[];
   joined: string[];
   entries: { added: number; same: number; differing: CellDiff[] };
-  sects: { newSects: string[]; added: number; same: number; differing: CellDiff[]; unknownNames: string[] };
+  sects: { unknownSects: string[]; added: number; same: number; differing: CellDiff[]; unknownNames: string[] };
   hints: number;
 };
 
@@ -208,9 +210,9 @@ function sameColour(site: Colour, sheet: Colour) {
 export async function importSheet(
   db: PrismaClient,
   parsed: ParsedSheet,
-  opts: { monthKey: string; mode: ImportMode; apply: boolean },
+  opts: { sectId: string; monthKey: string; mode: ImportMode; apply: boolean },
 ): Promise<ImportReport> {
-  const { monthKey, mode, apply } = opts;
+  const { sectId, monthKey, mode, apply } = opts;
   await ensureDefaults(db);
   // the current month is created from the previous one first, so the import lands on top of it
   if (monthKey === currentMonthKey()) await ensureMonth(db, monthKey);
@@ -226,7 +228,10 @@ export async function importSheet(
   };
 
   // Characters: key is the existing id, or "new:<norm>" for ones this import creates.
-  const existing = await db.character.findMany({ select: { id: true, name: true, ownerId: true, playerHint: true } });
+  const existing = await db.character.findMany({
+    where: { memberships: { some: { sectId } } },
+    select: { id: true, name: true, ownerId: true, playerHint: true },
+  });
   const charKey = new Map(existing.map((c) => [norm(c.name), c.id]));
   const displayName = new Map(existing.map((c) => [c.id, c.name]));
   const newCharacters = parsed.characters.filter((c) => !charKey.has(norm(c.name)));
@@ -237,13 +242,13 @@ export async function importSheet(
   const keyOf = (name: string) => charKey.get(norm(name)) ?? null;
 
   const participating = new Set(
-    (await db.participation.findMany({ where: { monthKey }, select: { characterId: true } })).map((p) => p.characterId),
+    (await db.participation.findMany({ where: { monthKey, sectId }, select: { characterId: true } })).map((p) => p.characterId),
   );
   const joins = parsed.characters.map((c) => keyOf(c.name)!).filter((k) => !participating.has(k));
 
   // Relations
   const siteEntries = new Map(
-    (await db.entry.findMany({ where: { monthKey }, include: { types: true } })).map((e) => [
+    (await db.entry.findMany({ where: { monthKey, sectId }, include: { types: true } })).map((e) => [
       `${e.fromId}|${e.toId}`,
       e,
     ]),
@@ -271,24 +276,39 @@ export async function importSheet(
 
   // Sects
   const siteFactions = await db.faction.findMany();
-  const factionKey = new Map(siteFactions.map((f) => [norm(f.name), f.id]));
-  const newSects = parsed.factions.filter((f) => !factionKey.has(norm(f)));
-  for (const f of newSects) factionKey.set(norm(f), `new:${norm(f)}`);
+  // "The Independents" in the sheet finds "Independents / Autarks" on the site
+  const bare = (n: string) => norm(n).replace(/^the /, "");
+  const findSect = (name: string) => {
+    const n = bare(name);
+    return (
+      siteFactions.find((f) => bare(f.name) === n) ??
+      siteFactions.find((f) => bare(f.name).includes(n) || n.includes(bare(f.name))) ??
+      siteFactions.find((f) => bare(f.name).split(/[\s/]+/)[0] === n.split(/[\s/]+/)[0])
+    )?.id;
+  };
+  const factionKey = new Map<string, string>();
+  const unknownSects: string[] = [];
+  for (const f of parsed.factions) {
+    const id = findSect(f);
+    if (id) factionKey.set(norm(f), id);
+    else unknownSects.push(f);
+  }
   const siteFactionEntries = new Map(
-    (await db.factionEntry.findMany({ where: { monthKey }, include: { types: true } })).map((e) => [
+    (await db.factionEntry.findMany({ where: { monthKey, sectId }, include: { types: true } })).map((e) => [
       `${e.characterId}|${e.factionId}`,
       e,
     ]),
   );
   const sectOps: CellOp[] = [];
-  const sectReport = { newSects, added: 0, same: 0, differing: [] as CellDiff[], unknownNames: [] as string[] };
+  const sectReport = { unknownSects, added: 0, same: 0, differing: [] as CellDiff[], unknownNames: [] as string[] };
   for (const e of parsed.factionEntries) {
     const ch = keyOf(e.character);
     if (!ch) {
       if (!sectReport.unknownNames.includes(e.character)) sectReport.unknownNames.push(e.character);
       continue;
     }
-    const fa = factionKey.get(norm(e.faction))!;
+    const fa = factionKey.get(norm(e.faction));
+    if (!fa) continue;
     const colour = classify(e.color);
     const site = siteFactionEntries.get(`${ch}|${fa}`);
     if (!site) {
@@ -347,21 +367,16 @@ export async function importSheet(
       let order = max + 1;
       for (const c of newCharacters) {
         const ch = await tx.character.create({
-          data: { name: c.name, sortOrder: order++, status: c.dead ? "DEAD" : "ACTIVE", ...c.style },
+          data: { name: c.name, sortOrder: order++, status: c.dead ? "DEAD" : "ACTIVE", sectId, ...c.style },
         });
+        await tx.sectMembership.create({ data: { sectId, characterId: ch.id } });
         ids.set(`new:${norm(c.name)}`, ch.id);
       }
       if (joins.length)
         await tx.participation.createMany({
-          data: joins.map((k) => ({ monthKey, characterId: real(k) })),
+          data: joins.map((k) => ({ monthKey, sectId, characterId: real(k) })),
           skipDuplicates: true,
         });
-
-      let fOrder = ((await tx.faction.aggregate({ _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
-      for (const name of newSects) {
-        const f = await tx.faction.create({ data: { name, sortOrder: fOrder++ } });
-        ids.set(`new:${norm(name)}`, f.id);
-      }
 
       for (const op of entryOps) {
         const [fromId, toId] = op.key.map(real);
@@ -373,7 +388,7 @@ export async function importSheet(
             data: { text: op.text, legacyColor: op.colour.legacyColor, types },
           });
         } else {
-          await tx.entry.create({ data: { monthKey, fromId, toId, text: op.text, legacyColor: op.colour.legacyColor, types } });
+          await tx.entry.create({ data: { monthKey, sectId, fromId, toId, text: op.text, legacyColor: op.colour.legacyColor, types } });
         }
       }
 
@@ -388,7 +403,7 @@ export async function importSheet(
           });
         } else {
           await tx.factionEntry.create({
-            data: { monthKey, characterId, factionId, text: op.text, legacyColor: op.colour.legacyColor, types },
+            data: { monthKey, sectId, characterId, factionId, text: op.text, legacyColor: op.colour.legacyColor, types },
           });
         }
       }

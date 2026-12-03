@@ -27,9 +27,10 @@ export function isCurrentMonth(key: string) {
 }
 
 /**
- * Makes sure the month exists. A new month starts as a copy of the latest earlier month:
- * every character that was playing and is still active keeps playing, and their entries
- * about each other carry over so players only change what is different.
+ * Makes sure the month exists. A new month starts as a copy of the latest earlier month, sect by sect:
+ * every character that was playing in a sect's table and is still active keeps playing there, and their
+ * entries carry over so players only change what is different. Characters who left a sect stay in its
+ * table (frozen), so the old sect doesn't notice they left.
  */
 export async function ensureMonth(db: PrismaClient, key: string): Promise<void> {
   if (await db.month.findUnique({ where: { key } })) return;
@@ -43,56 +44,55 @@ export async function ensureMonth(db: PrismaClient, key: string): Promise<void> 
         await tx.month.create({ data: { key } });
         if (!prev) return;
 
+        // Each sect's table carries over on its own. "sectId|characterId" of everyone still playing.
         const parts = await tx.participation.findMany({
           where: { monthKey: prev.key, character: { status: "ACTIVE" } },
-          select: { characterId: true },
+          select: { sectId: true, characterId: true },
         });
-        const ids = new Set(parts.map((p) => p.characterId));
-        if (ids.size === 0) return;
-        await tx.participation.createMany({
-          data: [...ids].map((characterId) => ({ monthKey: key, characterId })),
-        });
+        if (parts.length === 0) return;
+        await tx.participation.createMany({ data: parts.map((p) => ({ monthKey: key, ...p })) });
+        const playing = new Set(parts.map((p) => `${p.sectId}|${p.characterId}`));
 
-        const entries = await tx.entry.findMany({
-          where: { monthKey: prev.key, fromId: { in: [...ids] }, toId: { in: [...ids] } },
-          include: { types: true },
-        });
+        const entries = (
+          await tx.entry.findMany({ where: { monthKey: prev.key }, include: { types: true } })
+        ).filter((e) => playing.has(`${e.sectId}|${e.fromId}`) && playing.has(`${e.sectId}|${e.toId}`));
         if (entries.length) {
           const created = await tx.entry.createManyAndReturn({
             data: entries.map((e) => ({
               monthKey: key,
+              sectId: e.sectId,
               fromId: e.fromId,
               toId: e.toId,
               text: e.text,
               legacyColor: e.legacyColor,
             })),
-            select: { id: true, fromId: true, toId: true },
+            select: { id: true, sectId: true, fromId: true, toId: true },
           });
-          const newId = new Map(created.map((c) => [`${c.fromId}|${c.toId}`, c.id]));
+          const newId = new Map(created.map((c) => [`${c.sectId}|${c.fromId}|${c.toId}`, c.id]));
           const typeRows = entries.flatMap((e) =>
-            e.types.map((t) => ({ entryId: newId.get(`${e.fromId}|${e.toId}`)!, typeId: t.typeId })),
+            e.types.map((t) => ({ entryId: newId.get(`${e.sectId}|${e.fromId}|${e.toId}`)!, typeId: t.typeId })),
           );
           if (typeRows.length) await tx.entryType.createMany({ data: typeRows });
         }
 
-        const fEntries = await tx.factionEntry.findMany({
-          where: { monthKey: prev.key, characterId: { in: [...ids] } },
-          include: { types: true },
-        });
+        const fEntries = (
+          await tx.factionEntry.findMany({ where: { monthKey: prev.key }, include: { types: true } })
+        ).filter((e) => playing.has(`${e.sectId}|${e.characterId}`));
         if (fEntries.length) {
           const created = await tx.factionEntry.createManyAndReturn({
             data: fEntries.map((e) => ({
               monthKey: key,
+              sectId: e.sectId,
               characterId: e.characterId,
               factionId: e.factionId,
               text: e.text,
               legacyColor: e.legacyColor,
             })),
-            select: { id: true, characterId: true, factionId: true },
+            select: { id: true, sectId: true, characterId: true, factionId: true },
           });
-          const newId = new Map(created.map((c) => [`${c.characterId}|${c.factionId}`, c.id]));
+          const newId = new Map(created.map((c) => [`${c.sectId}|${c.characterId}|${c.factionId}`, c.id]));
           const typeRows = fEntries.flatMap((e) =>
-            e.types.map((t) => ({ entryId: newId.get(`${e.characterId}|${e.factionId}`)!, typeId: t.typeId })),
+            e.types.map((t) => ({ entryId: newId.get(`${e.sectId}|${e.characterId}|${e.factionId}`)!, typeId: t.typeId })),
           );
           if (typeRows.length) await tx.factionEntryType.createMany({ data: typeRows });
         }

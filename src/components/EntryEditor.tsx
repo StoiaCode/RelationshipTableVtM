@@ -10,11 +10,13 @@ type Target =
   | { kind: "faction"; characterId: string; factionId: string };
 
 export function EntryEditor({
+  sectId,
   monthKey,
   target,
   initial,
   types,
 }: {
+  sectId: string;
   monthKey: string;
   target: Target;
   initial?: EntryLite;
@@ -40,8 +42,8 @@ export function EntryEditor({
     start(async () => {
       const res =
         target.kind === "character"
-          ? await saveEntry({ monthKey, fromId: target.fromId, toId: target.toId, text, typeIds })
-          : await saveFactionEntry({ monthKey, characterId: target.characterId, factionId: target.factionId, text, typeIds });
+          ? await saveEntry({ sectId, monthKey, fromId: target.fromId, toId: target.toId, text, typeIds })
+          : await saveFactionEntry({ sectId, monthKey, characterId: target.characterId, factionId: target.factionId, text, typeIds });
       if (res.ok) {
         setSaved({ text, typeIds });
         setJustSaved(true);

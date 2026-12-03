@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isCurrentMonth, monthLabel, resolveMonth } from "@/lib/months";
-import { getEntries, getFactionEntries, getParticipants, getRelationTypes, listMonthKeys } from "@/lib/data";
-import { canEditCharacter, canStyleCharacter } from "@/lib/perms";
+import { getEntries, getFactionEntries, getParticipants, getRelationTypes, listMonthKeys, nameSelect } from "@/lib/data";
+import { canEditCharacter, canStyleCharacter, isSectAdmin } from "@/lib/perms";
+import { allSects, requireSect } from "@/lib/sects";
 import { CharacterName } from "@/components/CharacterName";
 import { EntryEditor } from "@/components/EntryEditor";
 import { EntryView } from "@/components/EntryView";
@@ -17,34 +18,60 @@ export default async function CharacterPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ sect: string; id: string }>;
   searchParams: Promise<{ m?: string }>;
 }) {
   const user = await requireUser();
-  const { id } = await params;
+  const { sect: slug, id } = await params;
+  const sect = await requireSect(user, slug);
+  const base = `/s/${sect.slug}`;
   const monthKey = await resolveMonth(db, (await searchParams).m);
-  const ch = await db.character.findUnique({ where: { id }, include: { owner: true } });
-  if (!ch) notFound();
+  // only what this page shows: in particular not the sect a character moved to
+  const ch = await db.character.findUnique({
+    where: { id },
+    select: {
+      ...nameSelect,
+      playerHint: true,
+      owner: { select: { displayName: true } },
+      memberships: { where: { sectId: sect.id }, select: { sectId: true } },
+    },
+  });
+  // only characters on this sect's list exist here
+  if (!ch || ch.memberships.length === 0) notFound();
 
-  const [months, participants, entries, fEntries, types, factions] = await Promise.all([
+  const [months, participants, entries, fEntries, types, sects] = await Promise.all([
     listMonthKeys(),
-    getParticipants(monthKey),
-    getEntries(monthKey),
-    getFactionEntries(monthKey),
+    getParticipants(monthKey, sect.id),
+    getEntries(monthKey, sect.id),
+    getFactionEntries(monthKey, sect.id),
     getRelationTypes(),
-    db.faction.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    allSects(),
   ]);
   const typeById = new Map(types.map((t) => [t.id, t]));
   const playing = participants.some((p) => p.id === ch.id);
-  const editable = canEditCharacter(user, ch, monthKey) && playing;
+  const mayEdit = canEditCharacter(user, ch, sect.id, monthKey);
+  const editable = mayEdit && playing;
   const others = participants.filter((p) => p.id !== ch.id);
   const labels = Object.fromEntries(months.map((m) => [m, monthLabel(m)]));
   const isOwner = ch.ownerId === user.id;
+  const left = ch.sectId !== sect.id; // only admins of this sect are told
+  const leftFor =
+    left && isSectAdmin(user, sect.id) && ch.sectId ? (await db.faction.findUnique({ where: { id: ch.sectId } }))?.name : null;
+  const style = {
+    name: ch.name,
+    nameFont: ch.nameFont,
+    nameSize: ch.nameSize,
+    nameBold: ch.nameBold,
+    nameItalic: ch.nameItalic,
+    nameColor: ch.nameColor,
+    nameBg: ch.nameBg,
+    status: ch.status,
+  };
 
   return (
     <main>
       <div className="row">
-        <CharacterName c={ch} scale={1.2} maxPx={56} />
+        <CharacterName c={style} scale={1.2} maxPx={56} />
         <span className="spacer" />
         <MonthPicker months={months} value={monthKey} labels={labels} />
       </div>
@@ -53,13 +80,19 @@ export default async function CharacterPage({
         {ch.status !== "ACTIVE" && ` · ${ch.status === "DEAD" ? "Deceased" : "Retired"}`}
         {isOwner && " · this is your character"}
       </p>
+      {left && isSectAdmin(user, sect.id) && (
+        <p className="notice small">
+          Admin note: {ch.name} has left for {leftFor ?? "no sect"}. Players of {sect.name} still see them here as before; their own
+          entries here are frozen. You can take them off this sect&apos;s list on the Admin page.
+        </p>
+      )}
 
       <div className="row">
         {playing ? <span>Playing in {monthLabel(monthKey)}.</span> : <span className="muted">Not playing in {monthLabel(monthKey)}.</span>}
-        {canEditCharacter(user, ch, monthKey) && (
-          <ParticipationToggle characterId={ch.id} monthKey={monthKey} on={playing} label={monthLabel(monthKey)} />
+        {mayEdit && (
+          <ParticipationToggle characterId={ch.id} sectId={sect.id} monthKey={monthKey} on={playing} label={monthLabel(monthKey)} />
         )}
-        {!isCurrentMonth(monthKey) && !user.isAdmin && <span className="notice small">Past month: read only.</span>}
+        {!isCurrentMonth(monthKey) && !isSectAdmin(user, sect.id) && <span className="notice small">Past month: read only.</span>}
       </div>
 
       {playing && (
@@ -67,7 +100,13 @@ export default async function CharacterPage({
           <h2>How they see themself</h2>
           <div id={`to-${ch.id}`}>
             {editable ? (
-              <EntryEditor monthKey={monthKey} target={{ kind: "character", fromId: ch.id, toId: ch.id }} initial={entries[`${ch.id}|${ch.id}`]} types={types} />
+              <EntryEditor
+                sectId={sect.id}
+                monthKey={monthKey}
+                target={{ kind: "character", fromId: ch.id, toId: ch.id }}
+                initial={entries[`${ch.id}|${ch.id}`]}
+                types={types}
+              />
             ) : (
               <EntryView e={entries[`${ch.id}|${ch.id}`]} typeById={typeById} />
             )}
@@ -78,15 +117,21 @@ export default async function CharacterPage({
           {others.map((o) => (
             <div className="entry" key={o.id} id={`to-${o.id}`}>
               <div className="who stack">
-                <Link href={`/c/${o.id}?m=${monthKey}`}>
+                <Link href={`${base}/c/${o.id}?m=${monthKey}`}>
                   <CharacterName c={o} scale={0.8} maxPx={26} />
                 </Link>
                 <div className="small">
-                  <Link href={`/history?from=${ch.id}&to=${o.id}`}>history</Link>
+                  <Link href={`${base}/history?from=${ch.id}&to=${o.id}`}>history</Link>
                 </div>
               </div>
               {editable ? (
-                <EntryEditor monthKey={monthKey} target={{ kind: "character", fromId: ch.id, toId: o.id }} initial={entries[`${ch.id}|${o.id}`]} types={types} />
+                <EntryEditor
+                  sectId={sect.id}
+                  monthKey={monthKey}
+                  target={{ kind: "character", fromId: ch.id, toId: o.id }}
+                  initial={entries[`${ch.id}|${o.id}`]}
+                  types={types}
+                />
               ) : (
                 <EntryView e={entries[`${ch.id}|${o.id}`]} typeById={typeById} />
               )}
@@ -94,13 +139,14 @@ export default async function CharacterPage({
           ))}
 
           <h2>On the sects</h2>
-          {factions.map((f) => (
+          {sects.map((f) => (
             <div className="entry" key={f.id} id={`sect-${f.id}`}>
               <div className="who">
                 <strong>{f.name}</strong>
               </div>
               {editable ? (
                 <EntryEditor
+                  sectId={sect.id}
                   monthKey={monthKey}
                   target={{ kind: "faction", characterId: ch.id, factionId: f.id }}
                   initial={fEntries[`${ch.id}|${f.id}`]}
@@ -119,7 +165,7 @@ export default async function CharacterPage({
             return (
               <div className="entry" key={o.id}>
                 <div className="who">
-                  <Link href={`/c/${o.id}?m=${monthKey}`}>
+                  <Link href={`${base}/c/${o.id}?m=${monthKey}`}>
                     <CharacterName c={o} scale={0.8} maxPx={26} />
                   </Link>
                 </div>
@@ -131,11 +177,11 @@ export default async function CharacterPage({
         </>
       )}
 
-      {canStyleCharacter(user, ch) && (
+      {canStyleCharacter(user, ch) && !left && (
         <>
           <h2>Name and style</h2>
           <div className="card">
-            <StyleEditor action={updateCharacter} id={ch.id} initial={ch} submitLabel="Save style" />
+            <StyleEditor action={updateCharacter} id={ch.id} initial={style} submitLabel="Save style" />
           </div>
         </>
       )}

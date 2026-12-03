@@ -68,6 +68,7 @@ function ViewCard(props: {
 
 export function CellDialog(props: {
   kind: "character" | "faction";
+  base: string;
   monthKey: string;
   row: Side;
   col: Side;
@@ -78,7 +79,7 @@ export function CellDialog(props: {
   canEditCol: boolean;
   onClose: () => void;
 }) {
-  const { kind, monthKey, row, col, entry, reverse, typeById, canEditRow, canEditCol, onClose } = props;
+  const { kind, base, monthKey, row, col, entry, reverse, typeById, canEditRow, canEditCol, onClose } = props;
   const self = kind === "character" && row.id === col.id;
 
   useEffect(() => {
@@ -87,8 +88,8 @@ export function CellDialog(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const editRow = canEditRow ? `/c/${row.id}?m=${monthKey}#${kind === "faction" ? "sect-" : "to-"}${col.id}` : undefined;
-  const editCol = canEditCol ? `/c/${col.id}?m=${monthKey}#to-${row.id}` : undefined;
+  const editRow = canEditRow ? `${base}/c/${row.id}?m=${monthKey}#${kind === "faction" ? "sect-" : "to-"}${col.id}` : undefined;
+  const editCol = canEditCol ? `${base}/c/${col.id}?m=${monthKey}#to-${row.id}` : undefined;
 
   return (
     <div className="modal-back" onClick={onClose}>
@@ -112,7 +113,7 @@ export function CellDialog(props: {
 
         {kind === "character" && (
           <div className="row small">
-            <Link href={`/history?from=${row.id}&to=${col.id}`}>History over the months →</Link>
+            <Link href={`${base}/history?from=${row.id}&to=${col.id}`}>History over the months →</Link>
             <span className="spacer" />
             <span className="muted">Esc to close</span>
           </div>

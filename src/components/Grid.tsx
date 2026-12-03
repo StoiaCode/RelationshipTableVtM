@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CharacterName, type NameStyle } from "./CharacterName";
-import type { CharLite, EntryLite, RelType } from "@/lib/data";
+import type { EntryLite, GridRow, RelType } from "@/lib/data";
 import { CellDialog } from "./CellDialog";
 import { contrastText, typesBackground } from "@/lib/colors";
 
 export type GridCol = { id: string; name: string; style?: NameStyle };
 
 type Props = {
+  /** URL prefix of the sect, e.g. "/s/camarilla" */
+  base: string;
   monthKey: string;
-  rows: CharLite[];
+  rows: GridRow[];
   cols: GridCol[];
   entries: Record<string, EntryLite>;
   types: RelType[];
@@ -179,13 +181,13 @@ function usePanZoom(storageKey: string) {
 }
 
 export function Grid(props: Props) {
-  const { monthKey, rows, cols, entries, types, userId, kind, editableIds } = props;
+  const { base, monthKey, rows, cols, entries, types, userId, kind, editableIds } = props;
   const typeById = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
   const editable = useMemo(() => new Set(editableIds), [editableIds]);
   const [q, setQ] = useState("");
   const [mine, setMine] = useState(false);
   const [typeFilter, setTypeFilter] = useState("");
-  const [open, setOpen] = useState<{ row: CharLite; col: GridCol } | null>(null);
+  const [open, setOpen] = useState<{ row: GridRow; col: GridCol } | null>(null);
   const { wrapRef, zoomRef, zoomLabel, setZoom, fit, onClickCapture } = usePanZoom(`grid-zoom-${kind}`);
   const shellRef = useRef<HTMLDivElement>(null);
   const hoverStyle = useRef<HTMLStyleElement>(null);
@@ -264,7 +266,7 @@ export function Grid(props: Props) {
             {shownRows.map((r) => (
               <tr key={r.id}>
                 <th>
-                  <Link href={`/c/${r.id}?m=${monthKey}`} draggable={false}>
+                  <Link href={`${base}/c/${r.id}?m=${monthKey}`} draggable={false}>
                     <CharacterName c={r} scale={0.75} maxPx={22} />
                   </Link>
                 </th>
@@ -294,6 +296,7 @@ export function Grid(props: Props) {
       {open && (
         <CellDialog
           kind={kind}
+          base={base}
           monthKey={monthKey}
           row={{ id: open.row.id, name: open.row.name, style: open.row }}
           col={open.col}

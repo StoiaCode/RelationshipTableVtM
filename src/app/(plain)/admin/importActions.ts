@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireAnyAdmin } from "@/lib/auth";
+import { isSectAdmin } from "@/lib/perms";
 import { MONTH_KEY_RE } from "@/lib/months";
 import { importSheet, parseWorkbook, type ImportMode, type ImportReport, type ParsedSheet } from "@/lib/sheetImport";
 
@@ -48,9 +49,11 @@ function readMonth(v: unknown) {
 
 /** Upload a file (or re-use an earlier upload) and see what importing it would change. Writes nothing. */
 export async function previewImport(form: FormData): Promise<PreviewResult> {
-  await requireAdmin();
+  const user = await requireAnyAdmin();
   const monthKey = readMonth(form.get("month"));
   if (!monthKey) return { ok: false, error: "Pick a month." };
+  const sectId = String(form.get("sect") || "");
+  if (!sectId || !isSectAdmin(user, sectId)) return { ok: false, error: "Pick a sect you administer." };
   try {
     let parsed: ParsedSheet | null;
     let draftId = String(form.get("draftId") || "");
@@ -65,22 +68,24 @@ export async function previewImport(form: FormData): Promise<PreviewResult> {
       parsed = await loadDraft(draftId);
       if (!parsed) return { ok: false, error: "Upload the file again." };
     }
-    const report = await importSheet(db, parsed, { monthKey, mode: "fill", apply: false });
+    const report = await importSheet(db, parsed, { sectId, monthKey, mode: "fill", apply: false });
     return { ok: true, draftId, gridSheets: parsed.gridSheets, report };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "Couldn't read that file." };
   }
 }
 
-export async function applyImport(input: { draftId: string; month: string; mode: ImportMode }): Promise<ApplyResult> {
-  await requireAdmin();
+export async function applyImport(input: { draftId: string; sect: string; month: string; mode: ImportMode }): Promise<ApplyResult> {
+  const user = await requireAnyAdmin();
   const monthKey = readMonth(input.month);
   if (!monthKey) return { ok: false, error: "Pick a month." };
+  const sectId = String(input.sect || "");
+  if (!sectId || !isSectAdmin(user, sectId)) return { ok: false, error: "Pick a sect you administer." };
   const mode: ImportMode = input.mode === "sheet" ? "sheet" : "fill";
   const parsed = await loadDraft(String(input.draftId));
   if (!parsed) return { ok: false, error: "The upload expired. Upload the file again." };
   try {
-    const report = await importSheet(db, parsed, { monthKey, mode, apply: true });
+    const report = await importSheet(db, parsed, { sectId, monthKey, mode, apply: true });
     await rm(path.join(DRAFT_DIR, `${input.draftId}.json`), { force: true });
     revalidatePath("/", "layout");
     return { ok: true, report };

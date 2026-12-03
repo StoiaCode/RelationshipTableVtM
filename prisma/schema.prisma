@@ -19,6 +19,7 @@ model User {
   lastLoginAt DateTime    @default(now())
   sessions    Session[]
   characters  Character[]
+  sectAdmins  SectAdmin[]
 }
 
 model Session {
@@ -47,20 +48,24 @@ model Character {
   playerHint String?
   status     CharacterStatus @default(ACTIVE)
   sortOrder  Int             @default(0)
+  // the sect the character is in now (one at a time); see SectMembership for every sect they were ever in
+  sectId     String?
+  sect       Faction?        @relation("CurrentSect", fields: [sectId], references: [id], onDelete: SetNull)
 
   nameFont   String?
-  nameSize   Int             @default(18)
-  nameBold   Boolean         @default(false)
-  nameItalic Boolean         @default(false)
+  nameSize   Int     @default(18)
+  nameBold   Boolean @default(false)
+  nameItalic Boolean @default(false)
   nameColor  String?
   nameBg     String?
 
   createdAt DateTime @default(now())
 
   participations Participation[]
-  entriesFrom    Entry[]         @relation("EntryFrom")
-  entriesTo      Entry[]         @relation("EntryTo")
+  entriesFrom    Entry[]          @relation("EntryFrom")
+  entriesTo      Entry[]          @relation("EntryTo")
   factionEntries FactionEntry[]
+  memberships    SectMembership[]
 }
 
 model RelationType {
@@ -75,11 +80,58 @@ model RelationType {
   factionEntries FactionEntryType[]
 }
 
+/// A sect. Each sect has its own relations table, sect page, history, spreadsheet, title and accent colour.
 model Faction {
-  id        String         @id @default(cuid())
-  name      String         @unique
-  sortOrder Int            @default(0)
-  entries   FactionEntry[]
+  id        String @id @default(cuid())
+  name      String @unique
+  // used in URLs: /s/<slug>
+  slug      String @unique
+  // flavour title shown top left, e.g. "The Ivory Tower of Philadelphia"
+  title     String @default("")
+  accent    String @default("#a3243b")
+  sortOrder Int    @default(0)
+
+  entries        FactionEntry[]   @relation("AboutSect")
+  pageEntries    FactionEntry[]   @relation("OnSectPage")
+  members        Character[]      @relation("CurrentSect")
+  roster         SectMembership[]
+  admins         SectAdmin[]
+  participations Participation[]
+  relEntries     Entry[]
+  exclusionsA    SectExclusion[]  @relation("ExclusionA")
+  exclusionsB    SectExclusion[]  @relation("ExclusionB")
+}
+
+/// Every sect a character has ever been in. A character who leaves stays on the old sect's list
+/// (the old sect isn't told) until an admin removes them there.
+model SectMembership {
+  sectId      String
+  sect        Faction   @relation(fields: [sectId], references: [id], onDelete: Cascade)
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  joinedAt    DateTime  @default(now())
+
+  @@id([sectId, characterId])
+}
+
+/// Admins of a single sect (users with isAdmin are admins of everything).
+model SectAdmin {
+  userId String
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sectId String
+  sect   Faction @relation(fields: [sectId], references: [id], onDelete: Cascade)
+
+  @@id([userId, sectId])
+}
+
+/// Two sects one player may not have characters in at the same time (e.g. Anarchs and Camarilla).
+model SectExclusion {
+  aId String
+  a   Faction @relation("ExclusionA", fields: [aId], references: [id], onDelete: Cascade)
+  bId String
+  b   Faction @relation("ExclusionB", fields: [bId], references: [id], onDelete: Cascade)
+
+  @@id([aId, bId])
 }
 
 // key is "YYYY-MM"
@@ -94,10 +146,12 @@ model Month {
 model Participation {
   monthKey    String
   month       Month     @relation(fields: [monthKey], references: [key], onDelete: Cascade)
+  sectId      String
+  sect        Faction   @relation(fields: [sectId], references: [id], onDelete: Cascade)
   characterId String
   character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
 
-  @@id([monthKey, characterId])
+  @@id([monthKey, sectId, characterId])
 }
 
 // What `from` thinks of `to` in a month. from == to is the self-description.
@@ -105,6 +159,9 @@ model Entry {
   id          String      @id @default(cuid())
   monthKey    String
   month       Month       @relation(fields: [monthKey], references: [key], onDelete: Cascade)
+  // the sect whose table this entry belongs to
+  sectId      String
+  sect        Faction     @relation(fields: [sectId], references: [id], onDelete: Cascade)
   fromId      String
   from        Character   @relation("EntryFrom", fields: [fromId], references: [id], onDelete: Cascade)
   toId        String
@@ -115,8 +172,8 @@ model Entry {
   types       EntryType[]
   updatedAt   DateTime    @updatedAt
 
-  @@unique([monthKey, fromId, toId])
-  @@index([monthKey])
+  @@unique([monthKey, sectId, fromId, toId])
+  @@index([monthKey, sectId])
 }
 
 model EntryType {
@@ -132,16 +189,20 @@ model FactionEntry {
   id          String             @id @default(cuid())
   monthKey    String
   month       Month              @relation(fields: [monthKey], references: [key], onDelete: Cascade)
+  // the sect whose sect page this entry is on
+  sectId      String
+  sect        Faction            @relation("OnSectPage", fields: [sectId], references: [id], onDelete: Cascade)
   characterId String
   character   Character          @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  // the sect the character has an opinion about
   factionId   String
-  faction     Faction            @relation(fields: [factionId], references: [id], onDelete: Cascade)
+  faction     Faction            @relation("AboutSect", fields: [factionId], references: [id], onDelete: Cascade)
   text        String             @default("")
   legacyColor String?
   types       FactionEntryType[]
   updatedAt   DateTime           @updatedAt
 
-  @@unique([monthKey, characterId, factionId])
+  @@unique([monthKey, sectId, characterId, factionId])
 }
 
 model FactionEntryType {

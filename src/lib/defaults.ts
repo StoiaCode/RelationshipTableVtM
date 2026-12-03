@@ -23,9 +23,17 @@ export const DEFAULT_RELATION_TYPES: { name: string; color: string }[] = [
   { name: "Hateful", color: "#000000" },
 ];
 
-export const DEFAULT_FACTIONS = ["The Anarchs", "The Camarilla", "The Sabbat", "The Independents"];
+/** Default sects; the titles and colours can be changed on the Admin page. */
+export const DEFAULT_SECTS = [
+  { name: "The Camarilla", slug: "camarilla", title: "The Ivory Tower of Philadelphia", accent: "#a3243b" },
+  { name: "The Anarchs", slug: "anarchs", title: "The Free State of Philadelphia", accent: "#c7652a" },
+  { name: "The Sabbat", slug: "sabbat", title: "The Sword of Caine in Philadelphia", accent: "#6b3fa0" },
+  { name: "Independents / Autarks", slug: "independents", title: "The Unbound of Philadelphia", accent: "#2f8f83" },
+];
+/** By default one player can't have characters in both of these at once. */
+export const DEFAULT_EXCLUSIONS: [string, string][] = [["anarchs", "camarilla"]];
 
-/** Creates the default relation types and factions if the tables are empty. */
+/** Creates the default relation types and sects if the tables are empty. */
 export async function ensureDefaults(db: PrismaClient) {
   if ((await db.relationType.count()) === 0) {
     await db.relationType.createMany({
@@ -40,7 +48,15 @@ export async function ensureDefaults(db: PrismaClient) {
   }
   if ((await db.faction.count()) === 0) {
     await db.faction.createMany({
-      data: DEFAULT_FACTIONS.map((name, i) => ({ name, sortOrder: i })),
+      data: DEFAULT_SECTS.map((s, i) => ({ ...s, sortOrder: i })),
+      skipDuplicates: true,
+    });
+    const bySlug = new Map((await db.faction.findMany()).map((f) => [f.slug, f.id]));
+    await db.sectExclusion.createMany({
+      data: DEFAULT_EXCLUSIONS.filter(([a, b]) => bySlug.has(a) && bySlug.has(b)).map(([a, b]) => ({
+        aId: bySlug.get(a)!,
+        bId: bySlug.get(b)!,
+      })),
       skipDuplicates: true,
     });
   }

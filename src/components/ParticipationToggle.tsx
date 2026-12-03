@@ -3,7 +3,19 @@
 import { useState, useTransition } from "react";
 import { setParticipation } from "@/app/actions";
 
-export function ParticipationToggle({ characterId, monthKey, on, label }: { characterId: string; monthKey: string; on: boolean; label: string }) {
+export function ParticipationToggle({
+  characterId,
+  sectId,
+  monthKey,
+  on,
+  label,
+}: {
+  characterId: string;
+  sectId: string;
+  monthKey: string;
+  on: boolean;
+  label: string;
+}) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -14,7 +26,7 @@ export function ParticipationToggle({ characterId, monthKey, on, label }: { char
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const res = await setParticipation(characterId, monthKey, !on);
+            const res = await setParticipation(characterId, sectId, monthKey, !on);
             setError(res.ok ? null : res.error);
           })
         }

@@ -11,7 +11,14 @@ think of everyone else, and every month is kept as its own snapshot.
   Retired and dead characters aren't carried over.
 - **Several relationship types per entry** (Romantic *and* Rival), each with its colour. Admins manage the list.
 - **Name styling:** any Google Font, size, bold/italic, text and background colour.
-- **Sects page** for views on the Anarchs, Camarilla, Sabbat and Independents (admins can edit the list).
+- **Sects.** Every character is in one sect (Camarilla, Anarchs, Sabbat, Independents / Autarks; admins can edit the
+  list). Each sect has its own relations table, sect page (views on the sects), history, spreadsheet, flavour title
+  and accent colour, at `/s/<sect>`.
+- **You only see sects you have a character in.** Some sects can't be combined by one player (Anarchs + Camarilla by
+  default; admins set the pairs).
+- **Changing sect:** the character joins the new sect. The old sect keeps them on its list, frozen, and isn't told;
+  its admins can take them off the list.
+- **Admins** of everything, or of single sects (appointed by admins of everything).
 - **History page** for any pair of characters, month by month.
 
 Stack: Next.js 15, PostgreSQL 17 and Prisma, all in Docker Compose.
@@ -54,8 +61,8 @@ session cookie is marked secure.
 
 ## 4. Import the spreadsheet
 
-On the **Admin** page, under *Import from the spreadsheet*: download the sheet as .xlsx (Google Sheets: File →
-Download → Microsoft Excel), upload it, pick the month and click **Preview**. Nothing changes until you click **Import**.
+Every sect has its own spreadsheet. On the **Admin** page, under *Import a sect's spreadsheet*: download the sheet as
+.xlsx (Google Sheets: File → Download → Microsoft Excel), upload it, pick the sect and the month and click **Preview**. Nothing changes until you click **Import**.
 You can do this as often as you like while people still work in the sheet:
 
 - New characters, new cells and new sects are added. Nothing is ever deleted.
@@ -74,10 +81,10 @@ The same import works from the command line:
 
 ```sh
 docker cp "The Ivory Tower of Philadelphia.xlsx" ivory-relations:/tmp/sheet.xlsx
-docker exec ivory-relations npm run import -- /tmp/sheet.xlsx --dry-run
+docker exec ivory-relations npm run import -- /tmp/sheet.xlsx --sect=camarilla --dry-run
 ```
 
-Options: `--month=2026-12`, `--sheet=December`, `--mode=sheet` (sheet wins where cells differ), `--dry-run`
+Options: `--sect=<camarilla|anarchs|sabbat|independents|…>` (required), `--month=2026-12`, `--sheet=December`, `--mode=sheet` (sheet wins where cells differ), `--dry-run`
 (only report), `--wipe` (delete everything first).
 
 ## Backups

@@ -13,11 +13,14 @@ export function StyleEditor({
   id,
   initial,
   submitLabel,
+  children,
 }: {
   action: (form: FormData) => void | Promise<void>;
   id?: string;
   initial?: Partial<NameStyle>;
   submitLabel: string;
+  /** extra form fields shown above the button (e.g. the sect of a new character) */
+  children?: React.ReactNode;
 }) {
   const [s, setS] = useState<NameStyle>({
     name: initial?.name ?? "",
@@ -83,6 +86,7 @@ export function StyleEditor({
         {s.nameBg && <input type="color" name="nameBg" value={s.nameBg} onChange={(e) => set("nameBg", e.target.value)} />}
       </div>
       <div className="small muted">Any font from fonts.google.com works: type its exact name.</div>
+      {children}
       <div>
         <button className="primary" type="submit">
           {submitLabel}

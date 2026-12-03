@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
+import { exclusionConflict } from "./sects";
 
 export const SESSION_COOKIE = "it_session";
 const SESSION_DAYS = 14;
@@ -42,9 +43,14 @@ export const getCurrentUser = cache(async () => {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const session = await db.session.findUnique({ where: { id: hashToken(token) }, include: { user: true } });
+  const session = await db.session.findUnique({
+    where: { id: hashToken(token) },
+    include: { user: { include: { sectAdmins: { select: { sectId: true } } } } },
+  });
   if (!session || session.expiresAt < new Date()) return null;
-  return session.user;
+  const { sectAdmins, ...user } = session.user;
+  // isAdmin = admin of everything; adminSectIds = sects this user administers on top of that
+  return { ...user, adminSectIds: sectAdmins.map((a) => a.sectId) };
 });
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
@@ -55,9 +61,17 @@ export async function requireUser(): Promise<CurrentUser> {
   return user;
 }
 
+/** Admin of everything. */
 export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser();
   if (!user.isAdmin) redirect("/");
+  return user;
+}
+
+/** Admin of everything or of at least one sect. */
+export async function requireAnyAdmin(): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!user.isAdmin && user.adminSectIds.length === 0) redirect("/");
   return user;
 }
 
@@ -80,15 +94,17 @@ export async function autoClaimCharacters(userId: string, names: string[]) {
   if (!wanted.length) return;
   const unowned = await db.character.findMany({
     where: { ownerId: null, playerHint: { not: null } },
-    select: { id: true, playerHint: true },
+    select: { id: true, playerHint: true, sectId: true },
   });
-  const ids = unowned
-    .filter((c) => {
-      const hint = c.playerHint!.toLowerCase();
-      // "tasjawon7 (ana)" matches username "tasjawon7"
-      const firstWord = hint.split(/[\s(]/)[0];
-      return wanted.some((w) => w === hint || w === firstWord);
-    })
-    .map((c) => c.id);
-  if (ids.length) await db.character.updateMany({ where: { id: { in: ids } }, data: { ownerId: userId } });
+  const matches = unowned.filter((c) => {
+    const hint = c.playerHint!.toLowerCase();
+    // "tasjawon7 (ana)" matches username "tasjawon7"
+    const firstWord = hint.split(/[\s(]/)[0];
+    return wanted.some((w) => w === hint || w === firstWord);
+  });
+  for (const c of matches) {
+    // never give a player characters in two sects that exclude each other; an admin can sort it out
+    if (c.sectId && (await exclusionConflict(userId, c.sectId))) continue;
+    await db.character.update({ where: { id: c.id }, data: { ownerId: userId } });
+  }
 }

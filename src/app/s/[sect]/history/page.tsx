@@ -4,13 +4,25 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { monthLabel } from "@/lib/months";
 import { getRelationTypes, nameSelect, type EntryLite } from "@/lib/data";
+import { requireSect } from "@/lib/sects";
 import { CharacterName } from "@/components/CharacterName";
 import { EntryView } from "@/components/EntryView";
 
-export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
-  await requireUser();
+/** Month by month, what two characters thought of each other in this sect's table. */
+export default async function HistoryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ sect: string }>;
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
+  const user = await requireUser();
+  const sect = await requireSect(user, (await params).sect);
+  const base = `/s/${sect.slug}`;
   const { from, to } = await searchParams;
   if (!from || !to) notFound();
+  const onList = await db.sectMembership.count({ where: { sectId: sect.id, characterId: { in: [from, to] } } });
+  if (onList < (from === to ? 1 : 2)) notFound();
   const [a, b] = await Promise.all([
     db.character.findUnique({ where: { id: from }, select: nameSelect }),
     db.character.findUnique({ where: { id: to }, select: nameSelect }),
@@ -19,7 +31,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const self = a.id === b.id;
 
   const rows = await db.entry.findMany({
-    where: { OR: [{ fromId: a.id, toId: b.id }, { fromId: b.id, toId: a.id }] },
+    where: { sectId: sect.id, OR: [{ fromId: a.id, toId: b.id }, { fromId: b.id, toId: a.id }] },
     include: { types: true },
   });
   const types = await getRelationTypes();
@@ -37,13 +49,19 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   return (
     <main>
       <h1 className="row">
-        <Link href={`/c/${a.id}`}>
+        <Link href={`${base}/c/${a.id}`}>
           <CharacterName c={a} scale={0.9} maxPx={32} />
         </Link>
-        {self ? <span className="muted">about themself, over time</span> : <><span className="muted">and</span>
-        <Link href={`/c/${b.id}`}>
-          <CharacterName c={b} scale={0.9} maxPx={32} />
-        </Link></>}
+        {self ? (
+          <span className="muted">about themself, over time</span>
+        ) : (
+          <>
+            <span className="muted">and</span>
+            <Link href={`${base}/c/${b.id}`}>
+              <CharacterName c={b} scale={0.9} maxPx={32} />
+            </Link>
+          </>
+        )}
       </h1>
       {months.length === 0 && <p className="muted">Nothing written yet.</p>}
       <div className="timeline">

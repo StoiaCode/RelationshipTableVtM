@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { DEFAULT_RELATION_TYPES } from "@/lib/defaults";
 
 // The link preview image (Discord, Slack, …). Public on purpose: it contains no character data.
-export const alt = "The Ivory Tower of Philadelphia: who thinks what of whom";
+export const alt = "Kindred of Philadelphia: who thinks what of whom";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const revalidate = 86400;
@@ -29,7 +29,7 @@ const MOSAIC = Array.from({ length: 6 }, (_, r) =>
 );
 
 export default async function OgImage() {
-  const lines = ["The Ivory Tower", "of Philadelphia", "Who thinks what of whom"];
+  const lines = ["Kindred", "of Philadelphia", "Who thinks what of whom"];
   const font = await cinzel(lines.join(""));
   const heading = font ? "Cinzel" : undefined;
 

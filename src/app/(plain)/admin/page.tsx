@@ -1,0 +1,394 @@
+import Link from "next/link";
+import { requireAnyAdmin } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { CharacterName } from "@/components/CharacterName";
+import { ImportPanel } from "@/components/ImportPanel";
+import { listMonthKeys } from "@/lib/data";
+import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
+import {
+  adminCreateCharacter,
+  adminDeleteCharacter,
+  adminDeleteFaction,
+  adminDeleteRelationType,
+  adminRemoveFromSect,
+  adminSaveExclusions,
+  adminSaveFaction,
+  adminSaveRelationType,
+  adminSetUserAdmin,
+  adminUpdateCharacter,
+} from "@/app/actions";
+
+type Char = Awaited<ReturnType<typeof loadChars>>[number];
+const loadChars = () =>
+  db.character.findMany({
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: { owner: true, memberships: { select: { sectId: true } } },
+  });
+
+// Each edit form has a key built from its saved values: React resets a form after its action runs,
+// and the new key makes it re-mount with the values just saved instead of the old ones.
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const me = await requireAnyAdmin();
+  const { error } = await searchParams;
+  const current = currentMonthKey();
+  await ensureMonth(db, current);
+  const [users, chars, types, sects, exclusions, sectAdmins] = await Promise.all([
+    db.user.findMany({ orderBy: { displayName: "asc" } }),
+    loadChars(),
+    db.relationType.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    db.faction.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
+    db.sectExclusion.findMany(),
+    db.sectAdmin.findMany(),
+  ]);
+  const mySects = me.isAdmin ? sects : sects.filter((s) => me.adminSectIds.includes(s.id));
+  const months = (await listMonthKeys()).map((key) => ({ key, label: monthLabel(key) }));
+  const sectName = new Map(sects.map((s) => [s.id, s.name]));
+  const excluded = new Set(exclusions.flatMap((x) => [`${x.aId}|${x.bId}`, `${x.bId}|${x.aId}`]));
+  const adminOf = new Map<string, Set<string>>();
+  for (const a of sectAdmins) adminOf.set(a.userId, (adminOf.get(a.userId) ?? new Set()).add(a.sectId));
+  const noSect = me.isAdmin ? chars.filter((c) => !c.sectId) : [];
+
+  const ownerForm = (c: Char) => (
+    <form key={`${c.ownerId}|${c.status}`} action={adminUpdateCharacter} className="row">
+      <input type="hidden" name="id" value={c.id} />
+      <select name="ownerId" defaultValue={c.ownerId ?? ""}>
+        <option value="">(nobody)</option>
+        {users.map((u) => (
+          <option key={u.id} value={u.id}>
+            {u.displayName} (@{u.username})
+          </option>
+        ))}
+      </select>
+      <select name="status" defaultValue={c.status}>
+        <option value="ACTIVE">Active</option>
+        <option value="RETIRED">Retired</option>
+        <option value="DEAD">Dead</option>
+      </select>
+      <button type="submit">Save</button>
+    </form>
+  );
+  const deleteForm = (c: Char) => (
+    <form action={adminDeleteCharacter} className="row">
+      <input type="hidden" name="id" value={c.id} />
+      <input name="confirm" placeholder="type DELETE" size={10} />
+      <button className="danger" type="submit">
+        Delete
+      </button>
+    </form>
+  );
+
+  return (
+    <main>
+      <h1>Admin</h1>
+      <p className="muted">
+        {me.isAdmin
+          ? "You administer everything: every sect, in every month."
+          : `You administer ${mySects.map((s) => s.name).join(", ")}: every character there, in every month.`}
+      </p>
+      {error && <div className="notice error">{error}</div>}
+
+      <h2>Import a sect&apos;s spreadsheet</h2>
+      <ImportPanel sects={mySects.map((s) => ({ id: s.id, name: s.name }))} months={months} defaultMonth={current} />
+
+      <h2>Characters</h2>
+      <p className="small muted">
+        Players appear in the owner list after they log in once. Characters whose &quot;Who plays Who&quot; name matches a Discord username are
+        linked automatically on login. Characters who left a sect stay on its list (its players aren&apos;t told); remove them there when
+        you like. Delete removes a character everywhere.
+      </p>
+      {mySects.map((s) => {
+        const members = chars.filter((c) => c.sectId === s.id);
+        const formerly = chars.filter((c) => c.sectId !== s.id && c.memberships.some((m) => m.sectId === s.id));
+        return (
+          <section key={s.id} className="stack" style={{ marginBottom: "1.5rem" }}>
+            <h3 className="row">
+              <span className="swatch" style={{ background: s.accent }} /> {s.name}
+              <span className="muted small">
+                {members.length} characters{formerly.length > 0 && `, ${formerly.length} who left`}
+              </span>
+            </h3>
+            {members.length + formerly.length === 0 ? (
+              <p className="muted small">Nobody yet.</p>
+            ) : (
+              <table className="plain">
+                <thead>
+                  <tr>
+                    <th>Character</th>
+                    <th>Spreadsheet hint</th>
+                    <th>Owner / status</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <Link href={`/s/${s.slug}/c/${c.id}`}>
+                          <CharacterName c={c} scale={0.7} maxPx={20} />
+                        </Link>
+                      </td>
+                      <td className="small muted">{c.playerHint ?? ""}</td>
+                      <td>{ownerForm(c)}</td>
+                      <td>{deleteForm(c)}</td>
+                    </tr>
+                  ))}
+                  {formerly.map((c) => (
+                    <tr key={c.id} style={{ opacity: 0.7 }}>
+                      <td>
+                        <Link href={`/s/${s.slug}/c/${c.id}`}>
+                          <CharacterName c={c} scale={0.7} maxPx={20} />
+                        </Link>
+                      </td>
+                      <td className="small muted">left for {c.sectId ? sectName.get(c.sectId) : "no sect"}</td>
+                      <td className="small muted">{c.owner ? c.owner.displayName : "nobody"} · frozen here</td>
+                      <td>
+                        <form action={adminRemoveFromSect}>
+                          <input type="hidden" name="id" value={c.id} />
+                          <input type="hidden" name="sectId" value={s.id} />
+                          <button className="danger" type="submit" title={`Take them off ${s.name}'s list with all their entries there`}>
+                            Remove from list
+                          </button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        );
+      })}
+      {noSect.length > 0 && (
+        <section className="stack">
+          <h3>Without a sect</h3>
+          <table className="plain">
+            <tbody>
+              {noSect.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    <CharacterName c={c} scale={0.7} maxPx={20} />
+                  </td>
+                  <td>{ownerForm(c)}</td>
+                  <td>{deleteForm(c)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      <form action={adminCreateCharacter} className="row card">
+        <strong>Add character</strong>
+        <input name="name" placeholder="Name" required />
+        <select name="sectId" required defaultValue={mySects.length === 1 ? mySects[0].id : ""}>
+          {mySects.length !== 1 && (
+            <option value="" disabled>
+              sect…
+            </option>
+          )}
+          {mySects.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <select name="ownerId" defaultValue="">
+          <option value="">(nobody)</option>
+          {users.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.displayName}
+            </option>
+          ))}
+        </select>
+        <button className="primary" type="submit">
+          Add to this month
+        </button>
+      </form>
+
+      {me.isAdmin && (
+        <>
+          <h2>Sects</h2>
+          <p className="small muted">
+            The title is the flavour name shown top left inside the sect (&quot;… of …&quot; is shown in two tones). The colour is the
+            sect&apos;s accent. Deleting a sect deletes its whole table, sect page and history.
+          </p>
+          <table className="plain">
+            <thead>
+              <tr>
+                <th>Name / title / accent / order</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {sects.map((f) => (
+                <tr key={f.id}>
+                  <td>
+                    <form key={`${f.name}|${f.title}|${f.accent}|${f.sortOrder}`} action={adminSaveFaction} className="row">
+                      <input type="hidden" name="id" value={f.id} />
+                      <input name="name" defaultValue={f.name} required size={18} />
+                      <input name="title" defaultValue={f.title} placeholder="Title" size={30} />
+                      <input type="color" name="accent" defaultValue={f.accent} title="Accent colour" />
+                      <input type="number" name="sortOrder" defaultValue={f.sortOrder} style={{ width: "4rem" }} />
+                      <button type="submit">Save</button>
+                      <Link className="small" href={`/s/${f.slug}`}>
+                        /s/{f.slug}
+                      </Link>
+                    </form>
+                  </td>
+                  <td>
+                    <form action={adminDeleteFaction} className="row">
+                      <input type="hidden" name="id" value={f.id} />
+                      <input name="confirm" placeholder="type DELETE" size={10} />
+                      <button className="danger" type="submit">
+                        Delete
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <form action={adminSaveFaction} className="row card">
+            <strong>New sect</strong>
+            <input name="name" placeholder="Name" required />
+            <input name="title" placeholder="Title, e.g. The Free State of Philadelphia" size={34} />
+            <input type="color" name="accent" defaultValue="#a3243b" />
+            <input type="number" name="sortOrder" defaultValue={sects.length} style={{ width: "4rem" }} />
+            <button className="primary" type="submit">
+              Add
+            </button>
+          </form>
+
+          <h3>Sects one player can&apos;t combine</h3>
+          <p className="small muted">A ticked pair means one player may not have characters in both sects at the same time.</p>
+          <form key={[...excluded].sort().join()} action={adminSaveExclusions} className="stack">
+            <div className="chips">
+              {sects.flatMap((a, i) =>
+                sects.slice(i + 1).map((b) => (
+                  <label key={`${a.id}|${b.id}`} className="inline card small" style={{ padding: ".3rem .6rem" }}>
+                    <input type="checkbox" name="pair" value={`${a.id}|${b.id}`} defaultChecked={excluded.has(`${a.id}|${b.id}`)} />
+                    {a.name} + {b.name}
+                  </label>
+                )),
+              )}
+            </div>
+            <div>
+              <button type="submit">Save</button>
+            </div>
+          </form>
+
+          <h2>Relationship types</h2>
+          <p className="small muted">Shared by all sects. Deleting a type that is in use archives it instead, so old months keep their colours.</p>
+          <table className="plain">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Edit</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {types.map((t) => (
+                <tr key={t.id} style={{ opacity: t.archived ? 0.5 : 1 }}>
+                  <td>
+                    <span className="chip static" style={{ background: t.color, color: t.textColor }}>
+                      {t.name}
+                    </span>
+                  </td>
+                  <td>
+                    <form
+                      key={`${t.name}|${t.color}|${t.textColor}|${t.sortOrder}|${t.archived}`}
+                      action={adminSaveRelationType}
+                      className="row"
+                    >
+                      <input type="hidden" name="id" value={t.id} />
+                      <input name="name" defaultValue={t.name} size={14} required />
+                      <input type="color" name="color" defaultValue={t.color} title="Colour" />
+                      <input type="color" name="textColor" defaultValue={t.textColor} title="Text colour" />
+                      <label className="inline small">
+                        <input type="checkbox" name="autoText" /> auto text colour
+                      </label>
+                      <input type="number" name="sortOrder" defaultValue={t.sortOrder} style={{ width: "4rem" }} title="Order" />
+                      <label className="inline small">
+                        <input type="checkbox" name="archived" defaultChecked={t.archived} /> archived
+                      </label>
+                      <button type="submit">Save</button>
+                    </form>
+                  </td>
+                  <td>
+                    <form action={adminDeleteRelationType}>
+                      <input type="hidden" name="id" value={t.id} />
+                      <button className="danger" type="submit">
+                        Delete
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <form action={adminSaveRelationType} className="row card">
+            <strong>New type</strong>
+            <input name="name" placeholder="e.g. Suspicion" required />
+            <input type="color" name="color" defaultValue="#00ffff" />
+            <input type="hidden" name="autoText" value="on" />
+            <input type="number" name="sortOrder" defaultValue={types.length} style={{ width: "4rem" }} />
+            <button className="primary" type="submit">
+              Add
+            </button>
+          </form>
+
+          <h2>Players and admins</h2>
+          <p className="small muted">
+            &quot;Everything&quot; makes someone admin of every sect and of this page. Sect admins edit only their sects&apos; characters,
+            tables and imports.
+          </p>
+          <table className="plain">
+            <thead>
+              <tr>
+                <th>Player</th>
+                <th>Characters</th>
+                <th>Admin of</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => {
+                const theirs = adminOf.get(u.id) ?? new Set<string>();
+                return (
+                  <tr key={u.id}>
+                    <td>
+                      {u.displayName} <span className="muted small">@{u.username}</span>
+                    </td>
+                    <td className="small">
+                      {chars
+                        .filter((c) => c.ownerId === u.id)
+                        .map((c) => `${c.name}${c.sectId ? ` (${sectName.get(c.sectId)})` : ""}`)
+                        .join(", ")}
+                    </td>
+                    <td>
+                      {u.id === me.id ? (
+                        <span className="muted small">you (everything)</span>
+                      ) : (
+                        <form key={`${u.isAdmin}|${[...theirs].sort().join()}`} action={adminSetUserAdmin} className="row">
+                          <input type="hidden" name="id" value={u.id} />
+                          <label className="inline small">
+                            <input type="checkbox" name="isAdmin" defaultChecked={u.isAdmin} /> everything
+                          </label>
+                          {sects.map((s) => (
+                            <label key={s.id} className="inline small">
+                              <input type="checkbox" name="sectAdmin" value={s.id} defaultChecked={theirs.has(s.id)} /> {s.name}
+                            </label>
+                          ))}
+                          <button type="submit">Save</button>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+    </main>
+  );
+}

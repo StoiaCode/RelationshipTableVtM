@@ -1,12 +1,11 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { appUrl, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { googleFontsHref } from "@/lib/fonts";
 
-const TITLE = "The Ivory Tower of Philadelphia";
-const DESCRIPTION = "Who thinks what of whom in the Ivory Tower: the relationship web of the Philadelphia court, month by month.";
+const TITLE = "Kindred of Philadelphia";
+const DESCRIPTION = "Who thinks what of whom among the Kindred of Philadelphia, month by month.";
 
 // Discord, Slack etc. fetch links without a login, so they only ever see this site-wide preview
 // (plus the image in opengraph-image.tsx). Nothing about individual characters is exposed.
@@ -48,28 +47,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {href && <link rel="stylesheet" href={href} />}
       </head>
       <body>
-        <header className="topbar">
-          <Link href="/" className="brand">
-            The Ivory Tower <span>of Philadelphia</span>
-          </Link>
-          {user && (
-            <nav>
-              <Link href="/">Relations</Link>
-              <Link href="/sects">Sects</Link>
-              <Link href="/me">My characters</Link>
-              {user.isAdmin && <Link href="/admin">Admin</Link>}
-            </nav>
-          )}
-          {user && (
-            <div className="who">
-              {user.avatarUrl && <img className="avatar" src={user.avatarUrl} alt="" />}
-              <span>{user.displayName}</span>
-              <form action="/api/auth/logout" method="post">
-                <button type="submit">Log out</button>
-              </form>
-            </div>
-          )}
-        </header>
         {children}
       </body>
     </html>
