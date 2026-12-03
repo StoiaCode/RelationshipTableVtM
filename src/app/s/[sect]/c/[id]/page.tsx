@@ -12,6 +12,8 @@ import { EntryView } from "@/components/EntryView";
 import { MonthPicker } from "@/components/MonthPicker";
 import { ParticipationToggle } from "@/components/ParticipationToggle";
 import { StyleEditor } from "@/components/StyleEditor";
+import { CharacterStats } from "@/components/CharacterStats";
+import { characterStats } from "@/lib/stats";
 import { updateCharacter } from "@/app/actions";
 
 export default async function CharacterPage({
@@ -101,6 +103,15 @@ export default async function CharacterPage({
             <StyleEditor action={updateCharacter} id={ch.id} initial={style} submitLabel="Save style" />
           </div>
         </details>
+      )}
+
+      {isOwner && playing && (
+        <CharacterStats
+          stats={characterStats(entries, types, new Set(participants.map((p) => p.id)), ch.id)}
+          chars={participants}
+          base={base}
+          monthKey={monthKey}
+        />
       )}
 
       <div className="row">

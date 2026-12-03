@@ -261,3 +261,13 @@ table.admin-chars td { overflow-wrap: anywhere; }
   border: 1px solid currentColor; border-radius: 3px; opacity: .75;
 }
 .my-char .my-sect { padding-top: .5rem; border-top: 1px solid var(--border); }
+
+/* Character page: the player's own numbers */
+.char-stats h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .75rem; }
+.stat-tile { background: var(--surface-2); border: 1px solid var(--border); border-left-width: 4px; border-radius: 6px; padding: .6rem .8rem; }
+/* .pos/.neg give the Stats page bars their colour; here only the left edge is coloured */
+.stat-tile.pos { border-left-color: #4f9d69; background: var(--surface-2); }
+.stat-tile.neg { border-left-color: #b8344c; background: var(--surface-2); }
+.stat-n { font-size: 1.8rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-label { font-size: .9rem; }

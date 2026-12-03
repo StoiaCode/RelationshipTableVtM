@@ -52,11 +52,26 @@ function toneOf(e: EntryLite, typeById: Map<string, ToneType>) {
 
 const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
 
+type Cell = { from: string; to: string; typeIds: string[]; pos: boolean; neg: boolean };
+
 /**
- * Stats of one sect's relations table in one month. A cell counts once per tone: a cell marked
- * Friend and Rival counts as positive and as negative. Cells with only text or only an old sheet
- * colour, and self-descriptions, aren't counted.
+ * The cells that count, with their tone. A cell counts once per tone: a cell marked Friend and Rival
+ * counts as positive and as negative. Cells with only text or only an old sheet colour, self-descriptions,
+ * and cells of characters not playing this month aren't counted.
  */
+function countedCells(entries: Record<string, EntryLite>, typeById: Map<string, ToneType>, playing: Set<string>): Cell[] {
+  const out: Cell[] = [];
+  for (const [key, e] of Object.entries(entries)) {
+    const [from, to] = key.split("|");
+    if (from === to || !playing.has(from) || !playing.has(to)) continue;
+    const typeIds = [...new Set(e.typeIds.filter((id) => typeById.has(id)))];
+    if (typeIds.length === 0) continue;
+    out.push({ from, to, typeIds, ...toneOf(e, typeById) });
+  }
+  return out;
+}
+
+/** Stats of one sect's relations table in one month. */
 export function sectStats(entries: Record<string, EntryLite>, types: ToneType[], playing: Set<string>): SectStats {
   const typeById = new Map(types.map((t) => [t.id, t]));
   const mood: ToneTotals = { positive: 0, negative: 0, neutral: 0, total: 0 };
@@ -66,12 +81,7 @@ export function sectStats(entries: Record<string, EntryLite>, types: ToneType[],
   const gaveNeg = new Map<string, number>();
   const gotType = new Map<string, Map<string, number>>();
 
-  for (const [key, e] of Object.entries(entries)) {
-    const [from, to] = key.split("|");
-    if (from === to || !playing.has(from) || !playing.has(to)) continue;
-    const known = e.typeIds.filter((id) => typeById.has(id));
-    if (known.length === 0) continue;
-    const { pos, neg } = toneOf(e, typeById);
+  for (const { from, to, typeIds, pos, neg } of countedCells(entries, typeById, playing)) {
     mood.total++;
     if (pos) {
       mood.positive++;
@@ -84,7 +94,7 @@ export function sectStats(entries: Record<string, EntryLite>, types: ToneType[],
       bump(gaveNeg, from);
     }
     if (!pos && !neg) mood.neutral++;
-    for (const id of new Set(known)) {
+    for (const id of typeIds) {
       if (!gotType.has(id)) gotType.set(id, new Map());
       bump(gotType.get(id)!, to);
     }
@@ -104,6 +114,101 @@ export function sectStats(entries: Record<string, EntryLite>, types: ToneType[],
     mostLoving: rank(gavePos),
     biggestHater: rank(gaveNeg),
     byType,
+  };
+}
+
+/** Where one character stands among everyone playing: 1 = most. Null when their count is 0. */
+export type Place = { place: number; shared: boolean; of: number } | null;
+
+export type CharacterStats = {
+  /** what others feel about this character */
+  got: ToneTotals;
+  /** what this character feels about others */
+  gave: ToneTotals;
+  gotByType: { type: ToneType; count: number }[];
+  gaveByType: { type: ToneType; count: number }[];
+  places: { loved: Place; hated: Place; loving: Place; hater: Place };
+  /** other characters' ids, by how the feelings go between them and this character */
+  mutual: { bothPositive: string[]; bothNegative: string[]; youLikeTheyDont: string[]; theyLikeYouDont: string[] };
+};
+
+/** One character's numbers in one sect's table in one month, counted like sectStats. */
+export function characterStats(
+  entries: Record<string, EntryLite>,
+  types: ToneType[],
+  playing: Set<string>,
+  id: string,
+): CharacterStats {
+  const typeById = new Map(types.map((t) => [t.id, t]));
+  const totals = (): ToneTotals => ({ positive: 0, negative: 0, neutral: 0, total: 0 });
+  const got = totals();
+  const gave = totals();
+  const gotType = new Map<string, number>();
+  const gaveType = new Map<string, number>();
+  const gotPos = new Map<string, number>();
+  const gotNeg = new Map<string, number>();
+  const gavePos = new Map<string, number>();
+  const gaveNeg = new Map<string, number>();
+  const mine = new Map<string, Cell>(); // this character about others, by the other's id
+  const theirs = new Map<string, Cell>(); // others about this character
+
+  const add = (t: ToneTotals, c: Cell) => {
+    t.total++;
+    if (c.pos) t.positive++;
+    if (c.neg) t.negative++;
+    if (!c.pos && !c.neg) t.neutral++;
+  };
+  for (const c of countedCells(entries, typeById, playing)) {
+    if (c.pos) {
+      bump(gotPos, c.to);
+      bump(gavePos, c.from);
+    }
+    if (c.neg) {
+      bump(gotNeg, c.to);
+      bump(gaveNeg, c.from);
+    }
+    if (c.to === id) {
+      add(got, c);
+      c.typeIds.forEach((t) => bump(gotType, t));
+      theirs.set(c.from, c);
+    }
+    if (c.from === id) {
+      add(gave, c);
+      c.typeIds.forEach((t) => bump(gaveType, t));
+      mine.set(c.to, c);
+    }
+  }
+
+  const place = (counts: Map<string, number>): Place => {
+    const own = counts.get(id) ?? 0;
+    if (own === 0) return null;
+    const higher = [...counts.values()].filter((n) => n > own).length;
+    const same = [...counts.values()].filter((n) => n === own).length;
+    return { place: higher + 1, shared: same > 1, of: playing.size };
+  };
+  const byType = (m: Map<string, number>) =>
+    types.filter((t) => m.has(t.id)).map((t) => ({ type: t, count: m.get(t.id)! })).sort((a, b) => b.count - a.count);
+
+  const mutual: CharacterStats["mutual"] = { bothPositive: [], bothNegative: [], youLikeTheyDont: [], theyLikeYouDont: [] };
+  for (const other of playing) {
+    if (other === id) continue;
+    const a = mine.get(other);
+    const b = theirs.get(other);
+    if (!a || !b) continue;
+    if (a.pos && b.pos) mutual.bothPositive.push(other);
+    if (a.neg && b.neg) mutual.bothNegative.push(other);
+    // one-sided only when each side is clearly one way (a Friend + Rival cell is neither)
+    if (a.pos && !a.neg && b.neg && !b.pos) mutual.youLikeTheyDont.push(other);
+    if (b.pos && !b.neg && a.neg && !a.pos) mutual.theyLikeYouDont.push(other);
+  }
+
+  return {
+    got,
+    gave,
+    gotByType: byType(gotType),
+    gaveByType: byType(gaveType),
+    places: { loved: place(gotPos), hated: place(gotNeg), loving: place(gavePos), hater: place(gaveNeg) },
+    mutual,
   };
 }
 
