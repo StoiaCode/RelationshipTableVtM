@@ -211,3 +211,8 @@ table.plain th { color: var(--muted); font-weight: normal; font-size: .85rem; }
 
 /* a form that is saving */
 form[aria-busy="true"] button[type="submit"] { opacity: .6; cursor: progress; }
+
+/* name & style editor on a character page */
+.style-box { margin: .5rem 0 1rem; padding: .6rem .9rem; }
+.style-box > summary { cursor: pointer; font-weight: 600; }
+.style-box[open] > summary { margin-bottom: .25rem; }

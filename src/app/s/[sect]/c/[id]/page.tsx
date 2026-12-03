@@ -87,6 +87,16 @@ export default async function CharacterPage({
         </p>
       )}
 
+      {canStyleCharacter(user, ch) && !left && (
+        // at the top but folded away: the entries below get long
+        <details className="card style-box">
+          <summary>Name and style</summary>
+          <div style={{ marginTop: ".75rem" }}>
+            <StyleEditor action={updateCharacter} id={ch.id} initial={style} submitLabel="Save style" />
+          </div>
+        </details>
+      )}
+
       <div className="row">
         {playing ? <span>Playing in {monthLabel(monthKey)}.</span> : <span className="muted">Not playing in {monthLabel(monthKey)}.</span>}
         {mayEdit && (
@@ -177,14 +187,6 @@ export default async function CharacterPage({
         </>
       )}
 
-      {canStyleCharacter(user, ch) && !left && (
-        <>
-          <h2>Name and style</h2>
-          <div className="card">
-            <StyleEditor action={updateCharacter} id={ch.id} initial={style} submitLabel="Save style" />
-          </div>
-        </>
-      )}
     </main>
   );
 }
