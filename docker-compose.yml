@@ -1,10 +1,15 @@
+# All settings come from environment variables (Portainer: stack "Environment variables";
+# locally: a .env file next to this file, which docker compose reads for ${...} substitution).
+# Required: POSTGRES_PASSWORD, APP_URL, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET.
+
 services:
-  db:
+  ivory-db:
     image: postgres:17-alpine
+    container_name: ivory-relations-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ivory
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ivory
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -13,21 +18,39 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    networks:
+      - internal # the database is not reachable from the pangolin network
 
-  app:
+  ivory-app:
     build: .
+    container_name: ivory-relations
     restart: unless-stopped
     depends_on:
-      db:
+      ivory-db:
         condition: service_healthy
-    env_file: .env
     environment:
-      DATABASE_URL: postgresql://ivory:${POSTGRES_PASSWORD}@db:5432/ivory
-    ports:
-      - "${APP_PORT:-3000}:3000"
-    volumes:
-      # drop the spreadsheet in ./import to run the one-time import
-      - ./import:/import:ro
+      # POSTGRES_PASSWORD must not contain URL characters like @ : / ? # (letters and digits are safe)
+      DATABASE_URL: postgresql://ivory:${POSTGRES_PASSWORD}@ivory-db:5432/ivory
+      APP_URL: ${APP_URL:?set APP_URL, e.g. https://relations.example.com}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?set DISCORD_CLIENT_ID}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:?set DISCORD_CLIENT_SECRET}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-1488218992421371976}
+      ADMIN_DISCORD_IDS: ${ADMIN_DISCORD_IDS:-}
+      MONTH_TIMEZONE: ${MONTH_TIMEZONE:-America/New_York}
+      DEV_LOGIN: "false"
+    # Pangolin reaches the site at http://ivory-relations:3000 over the pangolin network.
+    # No host port is published; add "ports: [\"3000:3000\"]" if you want direct access too.
+    expose:
+      - "3000"
+    networks:
+      - internal
+      - pangolin
 
 volumes:
   pgdata:
+
+networks:
+  internal:
+  pangolin:
+    name: pangolin
+    external: true

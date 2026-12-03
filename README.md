@@ -27,13 +27,19 @@ No bot is needed; the site asks the user's own Discord account whether they're i
 
 ## 2. Configure
 
-```sh
-cp .env.example .env
-```
+All settings are environment variables; `docker-compose.yml` substitutes them (there is no `env_file`).
 
-Fill in `APP_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, a strong `POSTGRES_PASSWORD`, and your own
-Discord user ID in `ADMIN_DISCORD_IDS` (Discord → Settings → Advanced → Developer Mode, then right-click your
-name → Copy User ID). Keep `DEV_LOGIN=false` on a real server.
+| Variable | |
+|---|---|
+| `POSTGRES_PASSWORD` | required; letters and digits only (it goes into a URL) |
+| `APP_URL` | required; public URL without trailing slash, e.g. `https://relations.example.com` |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | required; from the Discord application |
+| `ADMIN_DISCORD_IDS` | comma-separated Discord user IDs that are always admins (Discord → Settings → Advanced → Developer Mode, then right-click your name → Copy User ID) |
+| `DISCORD_GUILD_ID` | default `1488218992421371976` |
+| `MONTH_TIMEZONE` | default `America/New_York`; decides when a new month starts |
+
+**Portainer:** Stacks → Add stack → Repository, compose path `docker-compose.yml`, and enter the variables under
+*Environment variables*. **Locally:** `cp .env.example .env` and fill it in; docker compose reads it for substitution.
 
 ## 3. Run
 
@@ -41,9 +47,10 @@ name → Copy User ID). Keep `DEV_LOGIN=false` on a real server.
 docker compose up -d --build
 ```
 
-The site listens on port 3000 (`APP_PORT` changes it). Database migrations run automatically on start.
-Put it behind a reverse proxy with HTTPS (Caddy, Traefik, nginx); with an `https://` `APP_URL` the session
-cookie is marked secure.
+The app joins the external Docker network **`pangolin`** (it must exist: `docker network create pangolin`); the
+database stays on a private stack network. In Pangolin, point the resource at `http://ivory-relations:3000`.
+No host port is published. Database migrations run automatically on start. With an `https://` `APP_URL` the
+session cookie is marked secure.
 
 ## 4. Import the spreadsheet
 
@@ -63,10 +70,11 @@ Cell colours that match a relationship type become that type; other colours are 
 player picks a type. Imported characters have no owner yet: either an admin assigns them, or they're linked
 automatically when someone logs in whose Discord name matches the "Who plays Who" sheet.
 
-The same import works from the command line (put the file into `./import/` first):
+The same import works from the command line:
 
 ```sh
-docker compose exec app npm run import -- "/import/The Ivory Tower of Philadelphia.xlsx" --dry-run
+docker cp "The Ivory Tower of Philadelphia.xlsx" ivory-relations:/tmp/sheet.xlsx
+docker exec ivory-relations npm run import -- /tmp/sheet.xlsx --dry-run
 ```
 
 Options: `--month=2026-12`, `--sheet=December`, `--mode=sheet` (sheet wins where cells differ), `--dry-run`
@@ -75,7 +83,7 @@ Options: `--month=2026-12`, `--sheet=December`, `--mode=sheet` (sheet wins where
 ## Backups
 
 ```sh
-docker compose exec db pg_dump -U ivory ivory > backup.sql
+docker exec ivory-relations-db pg_dump -U ivory ivory > backup.sql
 ```
 
 ## Local development
