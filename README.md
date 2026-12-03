@@ -95,8 +95,29 @@ Options: `--sect=<camarilla|anarchs|sabbat|independents|…>` (required), `--mon
 
 ## Backups
 
+Everything the site stores is in the database. Besides it, keep a copy of the environment variables (they are not in
+the database). One backup by hand:
+
 ```sh
-docker exec ivory-relations-db pg_dump -U ivory ivory > backup.sql
+docker exec ivory-relations-db pg_dump -U ivory -Fc ivory > ivory-$(date +%F).dump
+```
+
+**Daily, keeping 14 days:** copy `scripts/backup-db.sh` to the Docker host as `/usr/local/bin/ivory-backup.sh`,
+`chmod 700` it, and add a cron job:
+
+```sh
+echo '17 3 * * * root /usr/local/bin/ivory-backup.sh >> /var/log/ivory-backup.log 2>&1' > /etc/cron.d/ivory-backup
+```
+
+It writes `/backup/ivory-relations/ivory-YYYY-MM-DD_HHMM.dump`, checks that the file can be read back, and only then
+deletes backups older than 14 days (`BACKUP_DIR` and `KEEP_DAYS` change the folder and the number of days).
+
+**Restore** (replaces everything in the database with the backup):
+
+```sh
+docker stop ivory-relations
+docker exec -i ivory-relations-db pg_restore -U ivory -d ivory --clean --if-exists --no-owner < ivory-2026-12-03_0317.dump
+docker start ivory-relations
 ```
 
 ## Local development
