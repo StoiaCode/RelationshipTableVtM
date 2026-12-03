@@ -10,7 +10,11 @@ export type NameStyle = {
   nameColor: string | null;
   nameBg: string | null;
   status?: string;
+  /** KINDRED, GHOUL or MORTAL; ghouls and mortals get a small marker */
+  kind?: string;
 };
+
+const KIND_TAG: Record<string, string> = { GHOUL: "ghoul", MORTAL: "mortal" };
 
 export function nameCss(c: NameStyle, scale = 1, maxPx?: number): CSSProperties {
   let size = c.nameSize * scale;
@@ -32,9 +36,11 @@ export function nameCss(c: NameStyle, scale = 1, maxPx?: number): CSSProperties 
 
 export function CharacterName({ c, scale = 1, maxPx }: { c: NameStyle; scale?: number; maxPx?: number }) {
   const tag = c.status === "DEAD" ? " †" : c.status === "RETIRED" ? " (retired)" : "";
+  const kind = c.kind ? KIND_TAG[c.kind] : undefined;
   return (
-    <span className="cname" style={nameCss(c, scale, maxPx)} title={c.name + tag}>
+    <span className="cname" style={nameCss(c, scale, maxPx)} title={c.name + (kind ? ` (${kind})` : "") + tag}>
       {c.name}
+      {kind && <span className="kind-tag">{kind}</span>}
       {tag && <span style={{ fontSize: ".7em", opacity: 0.7 }}>{tag}</span>}
     </span>
   );

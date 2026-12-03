@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "./db";
 import type { CurrentUser } from "./auth";
+import { currentSectIds } from "./perms";
 
 export type SectLite = { id: string; slug: string; name: string; title: string; accent: string };
 export const sectSelect = { id: true, slug: true, name: true, title: true, accent: true } as const;
@@ -11,17 +12,17 @@ export async function allSects(): Promise<SectLite[]> {
 
 /**
  * Sects a user may see: every sect for admins of everything; otherwise the sects they administer
- * plus the sects their characters are in right now. A character who left a sect doesn't keep its
- * player looking into the old one.
+ * plus the sects their characters are in right now (both sects of a ghoul or mortal). A character
+ * who left a sect doesn't keep its player looking into the old one.
  */
 export async function visibleSects(user: CurrentUser): Promise<SectLite[]> {
   const sects = await allSects();
   if (user.isAdmin) return sects;
   const own = await db.character.findMany({
     where: { ownerId: user.id, sectId: { not: null } },
-    select: { sectId: true },
+    select: { sectId: true, secondSectId: true },
   });
-  const ids = new Set([...user.adminSectIds, ...own.map((c) => c.sectId!)]);
+  const ids = new Set([...user.adminSectIds, ...own.flatMap(currentSectIds)]);
   return sects.filter((s) => ids.has(s.id));
 }
 
@@ -44,12 +45,18 @@ export async function homeSect(user: CurrentUser): Promise<SectLite | null> {
 }
 
 /**
- * If giving `userId` a character in `sectId` would put them in two sects that exclude each other
- * (e.g. Anarchs and Camarilla), returns the name of the sect it clashes with.
+ * If giving `userId` a Kindred in `sectId` would put their Kindred in two sects that exclude each other
+ * (e.g. Anarchs and Camarilla), returns the name of the sect it clashes with. Only Kindred count:
+ * ghouls and mortals can be around any sect, so callers skip this check for them.
  */
 export async function exclusionConflict(userId: string, sectId: string, ignoreCharacterId?: string): Promise<string | null> {
   const others = await db.character.findMany({
-    where: { ownerId: userId, sectId: { not: null, notIn: [sectId] }, ...(ignoreCharacterId ? { id: { not: ignoreCharacterId } } : {}) },
+    where: {
+      ownerId: userId,
+      kind: "KINDRED",
+      sectId: { not: null, notIn: [sectId] },
+      ...(ignoreCharacterId ? { id: { not: ignoreCharacterId } } : {}),
+    },
     select: { sectId: true },
   });
   const otherIds = [...new Set(others.map((c) => c.sectId!))];

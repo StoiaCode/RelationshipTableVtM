@@ -19,6 +19,9 @@ think of everyone else, and every month is kept as its own snapshot.
 - **Changing sect:** the character joins the new sect. The old sect keeps them on its list, frozen, and isn't told;
   its admins can take them off the list.
 - **Admins** of everything, or of single sects (appointed by admins of everything).
+- **Kindred, ghouls and mortals.** Players set each character's kind on *My characters*; ghouls and mortals get a small
+  marker next to their name. Ghouls and mortals can be around two sects at once, with their own entries in each table,
+  and don't count for the sect pairs one player can't combine.
 - **History page** for any pair of characters, month by month.
 - **Stats page** per sect and month: positive vs negative feelings in the table, most loved / most hated / most loving /
   biggest hater, who got each relationship type most often, and which sect the members like and hate most (from the

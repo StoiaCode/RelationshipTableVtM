@@ -94,7 +94,7 @@ export async function autoClaimCharacters(userId: string, names: string[]) {
   if (!wanted.length) return;
   const unowned = await db.character.findMany({
     where: { ownerId: null, playerHint: { not: null } },
-    select: { id: true, playerHint: true, sectId: true },
+    select: { id: true, playerHint: true, sectId: true, kind: true },
   });
   const matches = unowned.filter((c) => {
     const hint = c.playerHint!.toLowerCase();
@@ -103,8 +103,8 @@ export async function autoClaimCharacters(userId: string, names: string[]) {
     return wanted.some((w) => w === hint || w === firstWord);
   });
   for (const c of matches) {
-    // never give a player characters in two sects that exclude each other; an admin can sort it out
-    if (c.sectId && (await exclusionConflict(userId, c.sectId))) continue;
+    // never give a player Kindred in two sects that exclude each other; an admin can sort it out
+    if (c.kind === "KINDRED" && c.sectId && (await exclusionConflict(userId, c.sectId))) continue;
     await db.character.update({ where: { id: c.id }, data: { ownerId: userId } });
   }
 }

@@ -39,18 +39,30 @@ enum CharacterStatus {
   DEAD
 }
 
+/// Kindred are in exactly one sect. Ghouls and mortals can be around up to two sects at once
+/// (sectId and secondSectId) and don't count for the sect pairs one player can't combine.
+enum CharacterKind {
+  KINDRED
+  GHOUL
+  MORTAL
+}
+
 model Character {
-  id         String          @id @default(cuid())
-  name       String
-  ownerId    String?
-  owner      User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  id           String          @id @default(cuid())
+  name         String
+  ownerId      String?
+  owner        User?           @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   // free text from the spreadsheet ("Who plays Who"), used until an admin assigns an owner
-  playerHint String?
-  status     CharacterStatus @default(ACTIVE)
-  sortOrder  Int             @default(0)
-  // the sect the character is in now (one at a time); see SectMembership for every sect they were ever in
-  sectId     String?
-  sect       Faction?        @relation("CurrentSect", fields: [sectId], references: [id], onDelete: SetNull)
+  playerHint   String?
+  status       CharacterStatus @default(ACTIVE)
+  kind         CharacterKind   @default(KINDRED)
+  sortOrder    Int             @default(0)
+  // the sect the character is in now; see SectMembership for every sect they were ever in
+  sectId       String?
+  sect         Faction?        @relation("CurrentSect", fields: [sectId], references: [id], onDelete: SetNull)
+  // ghouls and mortals only: a second sect they are around at the same time (never without sectId)
+  secondSectId String?
+  secondSect   Faction?        @relation("SecondSect", fields: [secondSectId], references: [id], onDelete: SetNull)
 
   nameFont   String?
   nameSize   Int     @default(18)
@@ -102,6 +114,7 @@ model Faction {
   entries        FactionEntry[]   @relation("AboutSect")
   pageEntries    FactionEntry[]   @relation("OnSectPage")
   members        Character[]      @relation("CurrentSect")
+  secondMembers  Character[]      @relation("SecondSect")
   roster         SectMembership[]
   admins         SectAdmin[]
   participations Participation[]

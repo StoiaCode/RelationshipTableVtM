@@ -2,12 +2,19 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
+import { currentSectIds } from "@/lib/perms";
 import { allSects } from "@/lib/sects";
 import { CharacterName } from "@/components/CharacterName";
 import { ParticipationToggle } from "@/components/ParticipationToggle";
 import { StyleEditor } from "@/components/StyleEditor";
-import { changeSect, createCharacter } from "@/app/actions";
+import { addSecondSect, changeSect, createCharacter, leaveSect, setKind } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
+
+const KINDS = [
+  { value: "KINDRED", label: "Kindred" },
+  { value: "GHOUL", label: "Ghoul" },
+  { value: "MORTAL", label: "Mortal" },
+];
 
 export default async function MyCharactersPage() {
   const user = await requireUser();
@@ -17,11 +24,12 @@ export default async function MyCharactersPage() {
     db.character.findMany({
       where: { ownerId: user.id },
       orderBy: [{ status: "asc" }, { name: "asc" }],
-      include: { sect: true, participations: { where: { monthKey: key } } },
+      include: { participations: { where: { monthKey: key } } },
     }),
     allSects(),
     db.sectExclusion.findMany({ include: { a: true, b: true } }),
   ]);
+  const sectById = new Map(sects.map((s) => [s.id, s]));
 
   return (
     <main>
@@ -35,42 +43,94 @@ export default async function MyCharactersPage() {
       )}
       <div className="stack">
         {chars.map((c) => {
-          const playing = !!c.sectId && c.participations.some((p) => p.sectId === c.sectId);
-          const href = c.sect ? `/s/${c.sect.slug}/c/${c.id}` : undefined;
+          const kindred = c.kind === "KINDRED";
+          const mine = currentSectIds(c)
+            .map((id) => sectById.get(id))
+            .filter((s) => !!s);
+          const others = sects.filter((s) => !mine.some((m) => m.id === s.id));
           return (
-            <div key={c.id} className="card row">
-              {href ? (
-                <Link prefetch={false} href={href}>
-                  <CharacterName c={c} scale={0.9} maxPx={32} />
-                </Link>
-              ) : (
+            <div key={c.id} className="card stack my-char">
+              <div className="row">
                 <CharacterName c={c} scale={0.9} maxPx={32} />
-              )}
-              <span className="spacer" />
-              <ActionForm action={changeSect} className="row" key={c.sectId ?? "none"}>
-                <input type="hidden" name="id" value={c.id} />
-                <select name="sectId" defaultValue={c.sectId ?? ""} aria-label="Sect">
-                  {!c.sectId && <option value="">(no sect)</option>}
-                  {sects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                <button type="submit" title="Move the character to the chosen sect">
-                  Change sect
-                </button>
-              </ActionForm>
-              {c.sectId && (
-                <span className="muted small">{playing ? `Playing in ${monthLabel(key)}` : "Not playing this month"}</span>
-              )}
-              {c.status === "ACTIVE" && c.sectId && (
-                <ParticipationToggle characterId={c.id} sectId={c.sectId} monthKey={key} on={playing} label="this month" />
-              )}
-              {href && (
-                <Link prefetch={false} className="btn" href={href}>
-                  Open
-                </Link>
+                <span className="spacer" />
+                <ActionForm action={setKind} className="row" key={c.kind}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <select name="kind" defaultValue={c.kind} aria-label="Kindred, ghoul or mortal">
+                    {KINDS.map((k) => (
+                      <option key={k.value} value={k.value}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="submit">Save</button>
+                </ActionForm>
+              </div>
+
+              {mine.length === 0 && <p className="muted small">Not in any sect. Pick one below.</p>}
+              {mine.map((s) => {
+                const playing = c.participations.some((p) => p.sectId === s.id);
+                const href = `/s/${s.slug}/c/${c.id}`;
+                return (
+                  <div key={s.id} className="row my-sect">
+                    <span className="sect-name">{s.name}</span>
+                    <span className="muted small">{playing ? `Playing in ${monthLabel(key)}` : "Not playing this month"}</span>
+                    <span className="spacer" />
+                    {c.status === "ACTIVE" && (
+                      <ParticipationToggle characterId={c.id} sectId={s.id} monthKey={key} on={playing} label="this month" />
+                    )}
+                    <Link prefetch={false} className="btn" href={href}>
+                      Open
+                    </Link>
+                    {mine.length > 1 && (
+                      <ActionForm action={leaveSect}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <input type="hidden" name="sectId" value={s.id} />
+                        <button type="submit" title={`Stop being around ${s.name}. ${s.name} keeps them on its list, as before.`}>
+                          Leave {s.name}
+                        </button>
+                      </ActionForm>
+                    )}
+                  </div>
+                );
+              })}
+
+              {mine.length < 2 && others.length > 0 && (
+                <div className="row">
+                  <ActionForm action={changeSect} className="row" key={`move-${c.sectId ?? "none"}`}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <select name="sectId" defaultValue="" aria-label="Sect" required>
+                      <option value="" disabled>
+                        {mine.length ? "move to…" : "sect…"}
+                      </option>
+                      {others.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="submit" title="Move the character to the chosen sect">
+                      {mine.length ? "Change sect" : "Join sect"}
+                    </button>
+                  </ActionForm>
+                  {!kindred && mine.length === 1 && (
+                    <ActionForm action={addSecondSect} className="row" key={`add-${c.sectId}`}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <select name="sectId" defaultValue="" aria-label="Second sect" required>
+                        <option value="" disabled>
+                          also around…
+                        </option>
+                        {others.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button type="submit" title="Keep the current sect and be around this one as well">
+                        Add second sect
+                      </button>
+                    </ActionForm>
+                  )}
+                </div>
               )}
             </div>
           );
@@ -79,7 +139,8 @@ export default async function MyCharactersPage() {
       {chars.length > 0 && (
         <p className="small muted">
           Changing sect moves the character to the new sect&apos;s table. The old sect still lists them as before and isn&apos;t told they
-          left; you won&apos;t see that sect any more unless you have another character there.
+          left; you won&apos;t see that sect any more unless you have another character there. Ghouls and mortals can be around two sects
+          at once, with their own entries in each table; Kindred are in one.
         </p>
       )}
 
@@ -87,31 +148,46 @@ export default async function MyCharactersPage() {
       <p className="muted small">A new character joins their sect&apos;s table for {monthLabel(key)} straight away.</p>
       <div className="card">
         <StyleEditor action={createCharacter} submitLabel="Create character">
-          <label className="inline">
-            Sect
-            <select name="sectId" required defaultValue="">
-              <option value="" disabled>
-                choose…
-              </option>
-              {sects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
+          <div className="row">
+            <label className="inline">
+              Kind
+              <select name="kind" defaultValue="KINDRED">
+                {KINDS.map((k) => (
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="inline">
+              Sect
+              <select name="sectId" required defaultValue="">
+                <option value="" disabled>
+                  choose…
                 </option>
-              ))}
-            </select>
-          </label>
-          {exclusions.length > 0 && (
-            <div className="small muted">
-              One player can&apos;t have characters in{" "}
-              {exclusions.map((x, i) => (
-                <span key={`${x.aId}${x.bId}`}>
-                  {i > 0 && (i === exclusions.length - 1 ? " or " : ", ")}
-                  {x.a.name} and {x.b.name}
-                </span>
-              ))}{" "}
-              at the same time.
-            </div>
-          )}
+                {sects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="small muted">
+            {exclusions.length > 0 && (
+              <>
+                One player can&apos;t have Kindred in{" "}
+                {exclusions.map((x, i) => (
+                  <span key={`${x.aId}${x.bId}`}>
+                    {i > 0 && (i === exclusions.length - 1 ? " or " : ", ")}
+                    {x.a.name} and {x.b.name}
+                  </span>
+                ))}{" "}
+                at the same time.{" "}
+              </>
+            )}
+            Ghouls and mortals can be around any sect, and a second one later.
+          </div>
         </StyleEditor>
       </div>
     </main>

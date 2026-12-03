@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAdmin, requireAnyAdmin, requireUser, type CurrentUser } from "@/lib/auth";
-import { canEditCharacter, canStyleCharacter, isSectAdmin } from "@/lib/perms";
+import { canEditCharacter, canManageCharacter, isAdminOfCharacter, isCurrentIn, isSectAdmin } from "@/lib/perms";
 import { currentMonthKey, ensureMonth, MONTH_KEY_RE } from "@/lib/months";
 import { exclusionConflict, slugify } from "@/lib/sects";
 import { cleanFontName } from "@/lib/fonts";
@@ -28,12 +28,16 @@ async function isParticipant(monthKey: string, sectId: string, characterId: stri
   }));
 }
 
-/** Puts a character into a sect: current sect, on the sect's list, and playing this month there. */
-async function joinSect(characterId: string, sectId: string, playNow: boolean) {
+/**
+ * Puts a character into a sect: current sect, on the sect's list, and playing this month there.
+ * `slot` "first" replaces the character's (first) sect, "second" sets a ghoul's or mortal's second sect.
+ * The sect it replaces keeps them on its list, frozen.
+ */
+async function joinSect(characterId: string, sectId: string, playNow: boolean, slot: "first" | "second" = "first") {
   const key = currentMonthKey();
   await ensureMonth(db, key);
   await db.$transaction([
-    db.character.update({ where: { id: characterId }, data: { sectId } }),
+    db.character.update({ where: { id: characterId }, data: slot === "first" ? { sectId } : { secondSectId: sectId } }),
     db.sectMembership.upsert({
       where: { sectId_characterId: { sectId, characterId } },
       create: { sectId, characterId },
@@ -174,6 +178,29 @@ function readName(form: FormData): string | null {
   return name || null;
 }
 
+type Kind = "KINDRED" | "GHOUL" | "MORTAL";
+const KIND_LABEL: Record<Kind, string> = { KINDRED: "Kindred", GHOUL: "a ghoul", MORTAL: "a mortal" };
+
+function readKind(v: unknown): Kind | null {
+  return v === "KINDRED" || v === "GHOUL" || v === "MORTAL" ? v : null;
+}
+
+/**
+ * Why a character can't be (or become) Kindred with this owner, or null if they can: Kindred are in one
+ * sect only, and one player's Kindred can't be in two sects that exclude each other.
+ */
+async function kindredError(
+  ch: { id: string; name: string; sectId: string | null; secondSectId: string | null },
+  ownerId: string | null,
+  byOwner: boolean,
+): Promise<string | null> {
+  if (ch.secondSectId) return `${ch.name} is around two sects, and Kindred are in one. Leave one of the sects first.`;
+  if (!ownerId || !ch.sectId) return null;
+  const clash = await exclusionConflict(ownerId, ch.sectId, ch.id);
+  if (!clash) return null;
+  return `${byOwner ? "You have" : "That player has"} a Kindred in ${clash}, so ${ch.name} can't be Kindred here as well.`;
+}
+
 async function nextSortOrder() {
   const max = await db.character.aggregate({ _max: { sortOrder: true } });
   return (max._max.sortOrder ?? 0) + 1;
@@ -182,13 +209,17 @@ async function nextSortOrder() {
 export async function createCharacter(form: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const name = readName(form);
+  const kind = readKind(form.get("kind") ?? "KINDRED");
   const sect = await db.faction.findUnique({ where: { id: String(form.get("sectId") || "") } });
   if (!name) return failed("Give the character a name.");
+  if (!kind) return failed("Pick Kindred, ghoul or mortal.");
   if (!sect) return failed("Pick a sect for the character.");
-  const clash = await exclusionConflict(user.id, sect.id);
-  if (clash) return failed(`You already have a character in ${clash}; you can't also play in ${sect.name}.`);
+  if (kind === "KINDRED") {
+    const clash = await exclusionConflict(user.id, sect.id);
+    if (clash) return failed(`You already have a Kindred in ${clash}; you can't also have one in ${sect.name}.`);
+  }
   const ch = await db.character.create({
-    data: { name, ownerId: user.id, sortOrder: await nextSortOrder(), ...readStyle(form) },
+    data: { name, kind, ownerId: user.id, sortOrder: await nextSortOrder(), ...readStyle(form) },
   });
   await joinSect(ch.id, sect.id, true);
   revalidatePath("/", "layout");
@@ -200,7 +231,7 @@ export async function updateCharacter(form: FormData): Promise<ActionResult> {
   const id = String(form.get("id") || "");
   const ch = await db.character.findUnique({ where: { id } });
   if (!ch) return failed("That character doesn't exist any more.");
-  if (!canStyleCharacter(user, ch)) return failed("You can't change this character's name or style.");
+  if (!canManageCharacter(user, ch)) return failed("You can't change this character's name or style.");
   const name = readName(form) ?? ch.name;
   await db.character.update({ where: { id }, data: { name, ...readStyle(form) } });
   revalidatePath("/", "layout");
@@ -208,22 +239,22 @@ export async function updateCharacter(form: FormData): Promise<ActionResult> {
 }
 
 /**
- * Moves a character to another sect. The old sect keeps them on its list, frozen, and is not told.
- * Players move their own characters (within the exclusion rules); sect admins of the old sect can too.
+ * Moves a character to another sect (a ghoul's or mortal's first sect; their second stays). The old sect
+ * keeps them on its list, frozen, and is not told. Players move their own characters (Kindred within the
+ * exclusion rules); admins of the character's sects can too.
  */
 export async function changeSect(form: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const ch = await db.character.findUnique({ where: { id: String(form.get("id") || "") } });
   const sect = await db.faction.findUnique({ where: { id: String(form.get("sectId") || "") } });
   if (!ch || !sect) return failed("Character or sect not found.");
-  if (ch.sectId === sect.id) return done(`${ch.name} is already in ${sect.name}`);
-  const allowed = ch.ownerId === user.id || (ch.sectId ? isSectAdmin(user, ch.sectId) : user.isAdmin);
-  if (!allowed) return failed("You can't move this character.");
-  if (ch.ownerId) {
+  if (isCurrentIn(ch, sect.id)) return done(`${ch.name} is already in ${sect.name}`);
+  if (!canManageCharacter(user, ch)) return failed("You can't move this character.");
+  if (ch.kind === "KINDRED" && ch.ownerId) {
     const clash = await exclusionConflict(ch.ownerId, sect.id, ch.id);
     if (clash)
       return failed(
-        `${ch.ownerId === user.id ? "You have" : "Their player has"} a character in ${clash}, so ${ch.name} can't join ${sect.name}.`,
+        `${ch.ownerId === user.id ? "You have" : "Their player has"} a Kindred in ${clash}, so ${ch.name} can't join ${sect.name}.`,
       );
   }
   await joinSect(ch.id, sect.id, ch.status === "ACTIVE");
@@ -231,12 +262,69 @@ export async function changeSect(form: FormData): Promise<ActionResult> {
   return done(`${ch.name} moved to ${sect.name}`);
 }
 
+/** Ghouls and mortals: be around a second sect as well. Kindred are in one sect only. */
+export async function addSecondSect(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const ch = await db.character.findUnique({ where: { id: String(form.get("id") || "") } });
+  const sect = await db.faction.findUnique({ where: { id: String(form.get("sectId") || "") } });
+  if (!ch || !sect) return failed("Character or sect not found.");
+  if (!canManageCharacter(user, ch)) return failed("You can't change this character's sects.");
+  if (ch.kind === "KINDRED") return failed(`${ch.name} is Kindred, and Kindred are in one sect only.`);
+  if (isCurrentIn(ch, sect.id)) return done(`${ch.name} is already around ${sect.name}`);
+  if (!ch.sectId) {
+    await joinSect(ch.id, sect.id, ch.status === "ACTIVE");
+  } else {
+    if (ch.secondSectId) return failed(`${ch.name} is already around two sects. Leave one first.`);
+    await joinSect(ch.id, sect.id, ch.status === "ACTIVE", "second");
+  }
+  revalidatePath("/", "layout");
+  return done(`${ch.name} is now also around ${sect.name}`);
+}
+
+/**
+ * A ghoul or mortal in two sects leaves one of them. That sect keeps them on its list, frozen, and is
+ * not told, just like a sect someone moved away from.
+ */
+export async function leaveSect(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const ch = await db.character.findUnique({ where: { id: String(form.get("id") || "") } });
+  const sect = await db.faction.findUnique({ where: { id: String(form.get("sectId") || "") } });
+  if (!ch || !sect) return failed("Character or sect not found.");
+  if (!canManageCharacter(user, ch)) return failed("You can't change this character's sects.");
+  if (!isCurrentIn(ch, sect.id)) return done(`${ch.name} isn't in ${sect.name}`);
+  if (!ch.sectId || !ch.secondSectId) return failed(`${sect.name} is ${ch.name}'s only sect. Use Change sect to move them instead.`);
+  await db.character.update({
+    where: { id: ch.id },
+    data: ch.sectId === sect.id ? { sectId: ch.secondSectId, secondSectId: null } : { secondSectId: null },
+  });
+  revalidatePath("/", "layout");
+  return done(`${ch.name} left ${sect.name}`);
+}
+
+/** Kindred, ghoul or mortal. Set by the player (or an admin of the character). */
+export async function setKind(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const ch = await db.character.findUnique({ where: { id: String(form.get("id") || "") } });
+  const kind = readKind(form.get("kind"));
+  if (!ch) return failed("That character doesn't exist any more.");
+  if (!kind) return failed("Pick Kindred, ghoul or mortal.");
+  if (!canManageCharacter(user, ch)) return failed("You can't change this character.");
+  if (kind === ch.kind) return done();
+  if (kind === "KINDRED") {
+    const err = await kindredError(ch, ch.ownerId, ch.ownerId === user.id);
+    if (err) return failed(err);
+  }
+  await db.character.update({ where: { id: ch.id }, data: { kind } });
+  revalidatePath("/", "layout");
+  return done(`${ch.name} is ${KIND_LABEL[kind]} now`);
+}
+
 // ---------- admin: characters (admins of everything, or of the character's sect) ----------
 
 async function adminOfCharacter(user: CurrentUser, characterId: string) {
   const ch = await db.character.findUnique({ where: { id: characterId } });
   if (!ch) return null;
-  return (ch.sectId ? isSectAdmin(user, ch.sectId) : user.isAdmin) ? ch : null;
+  return isAdminOfCharacter(user, ch) ? ch : null;
 }
 const NOT_YOURS = "That character doesn't exist any more, or isn't in a sect you administer.";
 
@@ -249,11 +337,13 @@ export async function adminCreateCharacter(form: FormData): Promise<ActionResult
   if (!sect) return failed("Pick a sect.");
   if (!isSectAdmin(user, sectId)) return failed(`You can't add characters to ${sect.name}.`);
   const ownerId = String(form.get("ownerId") || "") || null;
-  if (ownerId) {
+  const kind = readKind(form.get("kind") ?? "KINDRED");
+  if (!kind) return failed("Pick Kindred, ghoul or mortal.");
+  if (ownerId && kind === "KINDRED") {
     const clash = await exclusionConflict(ownerId, sectId);
-    if (clash) return failed(`That player already has a character in ${clash}, so they can't also play in ${sect.name}.`);
+    if (clash) return failed(`That player already has a Kindred in ${clash}, so they can't also have one in ${sect.name}.`);
   }
-  const ch = await db.character.create({ data: { name, ownerId, sortOrder: await nextSortOrder() } });
+  const ch = await db.character.create({ data: { name, kind, ownerId, sortOrder: await nextSortOrder() } });
   await joinSect(ch.id, sectId, true);
   revalidatePath("/", "layout");
   return done(`Added ${name} to ${sect.name}`);
@@ -265,15 +355,18 @@ export async function adminUpdateCharacter(form: FormData): Promise<ActionResult
   if (!ch) return failed(NOT_YOURS);
   const ownerId = String(form.get("ownerId") || "") || null;
   const status = String(form.get("status") || "ACTIVE");
+  const kind = readKind(form.get("kind") ?? ch.kind);
   if (!["ACTIVE", "RETIRED", "DEAD"].includes(status)) return failed("Unknown status.");
+  if (!kind) return failed("Pick Kindred, ghoul or mortal.");
   if (ownerId && !(await db.user.findUnique({ where: { id: ownerId } }))) return failed("That player doesn't exist any more.");
-  if (ownerId && ownerId !== ch.ownerId && ch.sectId) {
-    const clash = await exclusionConflict(ownerId, ch.sectId, ch.id);
-    if (clash) return failed(`That player already has a character in ${clash}, so they can't also play ${ch.name}.`);
+  // a Kindred (or someone becoming one) must fit their player's other Kindred
+  if (kind === "KINDRED" && (ownerId !== ch.ownerId || ch.kind !== "KINDRED")) {
+    const err = await kindredError(ch, ownerId, false);
+    if (err) return failed(err);
   }
   await db.character.update({
     where: { id: ch.id },
-    data: { ownerId, status: status as "ACTIVE" | "RETIRED" | "DEAD" },
+    data: { ownerId, kind, status: status as "ACTIVE" | "RETIRED" | "DEAD" },
   });
   revalidatePath("/", "layout");
   return done(`Saved ${ch.name}`);
@@ -297,7 +390,7 @@ export async function adminRemoveFromSect(form: FormData): Promise<ActionResult>
   if (!isSectAdmin(user, sectId)) return failed("You don't administer that sect.");
   const ch = await db.character.findUnique({ where: { id: characterId } });
   if (!ch) return failed("That character doesn't exist any more.");
-  if (ch.sectId === sectId) return failed(`${ch.name} is a current member; delete them instead.`);
+  if (isCurrentIn(ch, sectId)) return failed(`${ch.name} is a current member; delete them instead.`);
   await db.$transaction([
     db.entry.deleteMany({ where: { sectId, OR: [{ fromId: characterId }, { toId: characterId }] } }),
     db.factionEntry.deleteMany({ where: { sectId, characterId } }),
@@ -366,7 +459,11 @@ export async function adminDeleteFaction(form: FormData): Promise<ActionResult> 
   if (String(form.get("confirm") || "").trim() !== "DELETE") return failed("Type DELETE in the box first, to confirm.");
   const f = await db.faction.findUnique({ where: { id: String(form.get("id") || "") } });
   if (!f) return failed("That sect doesn't exist any more.");
-  await db.faction.delete({ where: { id: f.id } });
+  await db.$transaction([
+    // a ghoul or mortal whose first sect this was keeps their second one as their only sect
+    db.$executeRaw`UPDATE "Character" SET "sectId" = "secondSectId", "secondSectId" = NULL WHERE "sectId" = ${f.id} AND "secondSectId" IS NOT NULL`,
+    db.faction.delete({ where: { id: f.id } }),
+  ]);
   revalidatePath("/", "layout");
   return done(`Deleted ${f.name}`);
 }

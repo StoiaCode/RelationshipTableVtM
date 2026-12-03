@@ -6,6 +6,7 @@ import { ImportPanel } from "@/components/ImportPanel";
 import { ActionForm } from "@/components/ActionForm";
 import { listMonthKeys } from "@/lib/data";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
+import { currentSectIds, isCurrentIn } from "@/lib/perms";
 import {
   adminCreateCharacter,
   adminDeleteCharacter,
@@ -46,9 +47,10 @@ export default async function AdminPage() {
   const adminOf = new Map<string, Set<string>>();
   for (const a of sectAdmins) adminOf.set(a.userId, (adminOf.get(a.userId) ?? new Set()).add(a.sectId));
   const noSect = me.isAdmin ? chars.filter((c) => !c.sectId) : [];
+  const sectNames = (c: Char) => currentSectIds(c).map((id) => sectName.get(id)).join(" and ");
 
   const ownerForm = (c: Char) => (
-    <ActionForm key={`${c.ownerId}|${c.status}`} action={adminUpdateCharacter} className="row one-line">
+    <ActionForm key={`${c.ownerId}|${c.status}|${c.kind}`} action={adminUpdateCharacter} className="row one-line">
       <input type="hidden" name="id" value={c.id} />
       <select name="ownerId" defaultValue={c.ownerId ?? ""}>
         <option value="">(nobody)</option>
@@ -57,6 +59,11 @@ export default async function AdminPage() {
             {u.displayName} (@{u.username})
           </option>
         ))}
+      </select>
+      <select name="kind" defaultValue={c.kind} aria-label="Kindred, ghoul or mortal">
+        <option value="KINDRED">Kindred</option>
+        <option value="GHOUL">Ghoul</option>
+        <option value="MORTAL">Mortal</option>
       </select>
       <select name="status" defaultValue={c.status}>
         <option value="ACTIVE">Active</option>
@@ -92,11 +99,12 @@ export default async function AdminPage() {
       <p className="small muted">
         Players appear in the owner list after they log in once. Characters whose &quot;Who plays Who&quot; name matches a Discord username are
         linked automatically on login. Characters who left a sect stay on its list (its players aren&apos;t told); remove them there when
-        you like. Delete removes a character everywhere.
+        you like. Delete removes a character everywhere. Ghouls and mortals can be around two sects at once and are listed under both;
+        the sect pairs one player can&apos;t combine only count Kindred.
       </p>
       {mySects.map((s) => {
-        const members = chars.filter((c) => c.sectId === s.id);
-        const formerly = chars.filter((c) => c.sectId !== s.id && c.memberships.some((m) => m.sectId === s.id));
+        const members = chars.filter((c) => isCurrentIn(c, s.id));
+        const formerly = chars.filter((c) => !isCurrentIn(c, s.id) && c.memberships.some((m) => m.sectId === s.id));
         return (
           <section key={s.id} className="stack" style={{ marginBottom: "1.5rem" }}>
             <h3 className="row">
@@ -144,7 +152,7 @@ export default async function AdminPage() {
                           <CharacterName c={c} scale={0.7} maxPx={20} />
                         </Link>
                       </td>
-                      <td className="small muted">left for {c.sectId ? sectName.get(c.sectId) : "no sect"}</td>
+                      <td className="small muted">left for {sectNames(c) || "no sect"}</td>
                       <td className="small muted">{c.owner ? c.owner.displayName : "nobody"} · frozen here</td>
                       <td>
                         <ActionForm action={adminRemoveFromSect}>
@@ -205,6 +213,11 @@ export default async function AdminPage() {
               {s.name}
             </option>
           ))}
+        </select>
+        <select name="kind" defaultValue="KINDRED" aria-label="Kindred, ghoul or mortal">
+          <option value="KINDRED">Kindred</option>
+          <option value="GHOUL">Ghoul</option>
+          <option value="MORTAL">Mortal</option>
         </select>
         <select name="ownerId" defaultValue="">
           <option value="">(nobody)</option>
@@ -389,7 +402,7 @@ export default async function AdminPage() {
                     <td className="small">
                       {chars
                         .filter((c) => c.ownerId === u.id)
-                        .map((c) => `${c.name}${c.sectId ? ` (${sectName.get(c.sectId)})` : ""}`)
+                        .map((c) => `${c.name}${c.sectId ? ` (${sectNames(c)})` : ""}`)
                         .join(", ")}
                     </td>
                     <td>

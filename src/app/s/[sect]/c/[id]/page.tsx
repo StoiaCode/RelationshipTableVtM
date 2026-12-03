@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isCurrentMonth, monthLabel, resolveMonth } from "@/lib/months";
 import { getEntries, getFactionEntries, getParticipants, getRelationTypes, listMonthKeys, nameSelect } from "@/lib/data";
-import { canEditCharacter, canStyleCharacter, isSectAdmin } from "@/lib/perms";
+import { canEditCharacter, canManageCharacter, currentSectIds, isCurrentIn, isSectAdmin } from "@/lib/perms";
 import { allSects, requireSect } from "@/lib/sects";
 import { CharacterName } from "@/components/CharacterName";
 import { EntryEditor } from "@/components/EntryEditor";
@@ -54,9 +54,14 @@ export default async function CharacterPage({
   const others = participants.filter((p) => p.id !== ch.id);
   const labels = Object.fromEntries(months.map((m) => [m, monthLabel(m)]));
   const isOwner = ch.ownerId === user.id;
-  const left = ch.sectId !== sect.id; // only admins of this sect are told
+  const left = !isCurrentIn(ch, sect.id); // only admins of this sect are told
   const leftFor =
-    left && isSectAdmin(user, sect.id) && ch.sectId ? (await db.faction.findUnique({ where: { id: ch.sectId } }))?.name : null;
+    left && isSectAdmin(user, sect.id)
+      ? sects
+          .filter((s) => currentSectIds(ch).includes(s.id))
+          .map((s) => s.name)
+          .join(" and ")
+      : "";
   const style = {
     name: ch.name,
     nameFont: ch.nameFont,
@@ -66,6 +71,7 @@ export default async function CharacterPage({
     nameColor: ch.nameColor,
     nameBg: ch.nameBg,
     status: ch.status,
+    kind: ch.kind,
   };
 
   return (
@@ -82,12 +88,12 @@ export default async function CharacterPage({
       </p>
       {left && isSectAdmin(user, sect.id) && (
         <p className="notice small">
-          Admin note: {ch.name} has left for {leftFor ?? "no sect"}. Players of {sect.name} still see them here as before; their own
+          Admin note: {ch.name} has left for {leftFor || "no sect"}. Players of {sect.name} still see them here as before; their own
           entries here are frozen. You can take them off this sect&apos;s list on the Admin page.
         </p>
       )}
 
-      {canStyleCharacter(user, ch) && !left && (
+      {canManageCharacter(user, ch) && !left && (
         // at the top but folded away: the entries below get long
         <details className="card style-box">
           <summary>Name and style</summary>

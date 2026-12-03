@@ -253,3 +253,11 @@ table.admin-chars td { overflow-wrap: anywhere; }
 .one-line { flex-wrap: nowrap; gap: .5rem; }
 .one-line select[name="ownerId"] { flex: 1; min-width: 0; }
 .one-line input[name="confirm"] { flex: 1; min-width: 0; }
+
+/* "ghoul" / "mortal" after a character's name. Inherits the name's colour so it reads on any name background. */
+.kind-tag {
+  display: inline-block; margin-left: .35em; padding: 0 .35em; vertical-align: .15em;
+  font: 600 .55em/1.5 system-ui, sans-serif; font-style: normal; letter-spacing: .06em; text-transform: uppercase;
+  border: 1px solid currentColor; border-radius: 3px; opacity: .75;
+}
+.my-char .my-sect { padding-top: .5rem; border-top: 1px solid var(--border); }

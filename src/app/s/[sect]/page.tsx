@@ -28,7 +28,10 @@ export default async function RelationsPage({
     getParticipants(monthKey, sect.id),
     getEntries(monthKey, sect.id),
     getRelationTypes(),
-    db.character.findMany({ where: { ownerId: user.id, status: "ACTIVE", sectId: sect.id }, select: nameSelect }),
+    db.character.findMany({
+      where: { ownerId: user.id, status: "ACTIVE", OR: [{ sectId: sect.id }, { secondSectId: sect.id }] },
+      select: nameSelect,
+    }),
   ]);
   const playing = new Set(chars.map((c) => c.id));
   const notJoined = current ? mine.filter((c) => !playing.has(c.id)) : [];
