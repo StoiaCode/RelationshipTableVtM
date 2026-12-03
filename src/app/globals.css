@@ -74,6 +74,7 @@ label.inline { display: inline-flex; align-items: center; gap: .35rem; }
 
 .notice { padding: .6rem .85rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); }
 .notice.error { border-color: var(--danger); }
+.notice.warn { border-color: #c9962b; border-left-width: 4px; background: color-mix(in srgb, #c9962b 10%, var(--surface-2)); }
 
 /* character names */
 .cname { color: var(--text); display: inline-block; line-height: 1.15; border-radius: 4px; padding: 0 .2em; overflow-wrap: anywhere; }

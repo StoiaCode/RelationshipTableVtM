@@ -79,6 +79,10 @@ export default async function CrossPage({
         {hidden > 0 ? ` (${hidden} not revealed)` : ""}. Write your own on your character&apos;s page, under &ldquo;What they think of
         others&rdquo;.
       </p>
+      <p className="notice warn small">
+        Reveal only what is safe to know out of character. A revealed opinion can be read by everyone here and in the writer&apos;s
+        sect: nothing that could be metagamed.
+      </p>
       <div style={{ marginBottom: ".75rem" }}>
         <Legend types={types} />
       </div>

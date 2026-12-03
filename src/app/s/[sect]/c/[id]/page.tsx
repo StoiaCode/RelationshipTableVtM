@@ -290,6 +290,13 @@ export default async function CharacterPage({
           {crossIn.length > 0 && (
             <>
               <h3>From other sects</h3>
+              {mayReveal && crossIn.some((r) => !r.revealed) && (
+                <p className="notice warn small">
+                  <strong>Before you reveal:</strong> everyone in both sects who takes part can read a revealed opinion. Don&apos;t
+                  reveal anything that could be used out of character (secrets, plans, things your character would never say aloud).
+                  When in doubt, leave it hidden.
+                </p>
+              )}
               {crossIn.map((r) => {
                 const o = x!.byId.get(r.fromId)!;
                 return (

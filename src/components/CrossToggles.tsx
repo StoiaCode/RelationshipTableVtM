@@ -65,7 +65,16 @@ export function CrossRevealButton({
       type="button"
       className="small-btn"
       disabled={pending}
-      onClick={() => run(() => revealCrossEntry({ monthKey, fromId, toId, revealed: !revealed }), revealed ? "Hidden again" : "Revealed")}
+      onClick={() => {
+        if (
+          !revealed &&
+          !window.confirm(
+            "Reveal this opinion?\n\nEveryone in both sects who takes part in cross-sect opinions will be able to read it. Don't reveal anything that could be used out of character (meta). When in doubt, leave it hidden.",
+          )
+        )
+          return;
+        run(() => revealCrossEntry({ monthKey, fromId, toId, revealed: !revealed }), revealed ? "Hidden again" : "Revealed");
+      }}
       title={
         revealed
           ? "Only you and its writer's player can read it again; everyone else sees that there is an opinion."
