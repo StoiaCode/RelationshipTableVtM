@@ -121,7 +121,7 @@ export default async function AdminPage() {
                   {members.map((c) => (
                     <tr key={c.id}>
                       <td>
-                        <Link href={`/s/${s.slug}/c/${c.id}`}>
+                        <Link prefetch={false} href={`/s/${s.slug}/c/${c.id}`}>
                           <CharacterName c={c} scale={0.7} maxPx={20} />
                         </Link>
                       </td>
@@ -133,7 +133,7 @@ export default async function AdminPage() {
                   {formerly.map((c) => (
                     <tr key={c.id} style={{ opacity: 0.7 }}>
                       <td>
-                        <Link href={`/s/${s.slug}/c/${c.id}`}>
+                        <Link prefetch={false} href={`/s/${s.slug}/c/${c.id}`}>
                           <CharacterName c={c} scale={0.7} maxPx={20} />
                         </Link>
                       </td>

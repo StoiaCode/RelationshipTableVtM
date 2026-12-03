@@ -193,7 +193,7 @@ export default async function StatsPage({
 
 function Who({ c, base }: { c: CharLite; base: string }) {
   return (
-    <Link href={`${base}/c/${c.id}`} className="rank-who">
+    <Link prefetch={false} href={`${base}/c/${c.id}`} className="rank-who">
       <CharacterName c={c} scale={0.8} maxPx={20} />
     </Link>
   );

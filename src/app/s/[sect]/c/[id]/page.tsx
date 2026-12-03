@@ -127,11 +127,11 @@ export default async function CharacterPage({
           {others.map((o) => (
             <div className="entry" key={o.id} id={`to-${o.id}`}>
               <div className="who stack">
-                <Link href={`${base}/c/${o.id}?m=${monthKey}`}>
+                <Link prefetch={false} href={`${base}/c/${o.id}?m=${monthKey}`}>
                   <CharacterName c={o} scale={0.8} maxPx={26} />
                 </Link>
                 <div className="small">
-                  <Link href={`${base}/history?from=${ch.id}&to=${o.id}`}>history</Link>
+                  <Link prefetch={false} href={`${base}/history?from=${ch.id}&to=${o.id}`}>history</Link>
                 </div>
               </div>
               {editable ? (
@@ -175,7 +175,7 @@ export default async function CharacterPage({
             return (
               <div className="entry" key={o.id}>
                 <div className="who">
-                  <Link href={`${base}/c/${o.id}?m=${monthKey}`}>
+                  <Link prefetch={false} href={`${base}/c/${o.id}?m=${monthKey}`}>
                     <CharacterName c={o} scale={0.8} maxPx={26} />
                   </Link>
                 </div>

@@ -40,7 +40,7 @@ export default async function MyCharactersPage() {
           return (
             <div key={c.id} className="card row">
               {href ? (
-                <Link href={href}>
+                <Link prefetch={false} href={href}>
                   <CharacterName c={c} scale={0.9} maxPx={32} />
                 </Link>
               ) : (
@@ -68,7 +68,7 @@ export default async function MyCharactersPage() {
                 <ParticipationToggle characterId={c.id} sectId={c.sectId} monthKey={key} on={playing} label="this month" />
               )}
               {href && (
-                <Link className="btn" href={href}>
+                <Link prefetch={false} className="btn" href={href}>
                   Open
                 </Link>
               )}

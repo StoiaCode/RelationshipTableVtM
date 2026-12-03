@@ -266,7 +266,7 @@ export function Grid(props: Props) {
             {shownRows.map((r) => (
               <tr key={r.id}>
                 <th>
-                  <Link href={`${base}/c/${r.id}?m=${monthKey}`} draggable={false}>
+                  <Link prefetch={false} href={`${base}/c/${r.id}?m=${monthKey}`} draggable={false}>
                     <CharacterName c={r} scale={0.75} maxPx={22} />
                   </Link>
                 </th>

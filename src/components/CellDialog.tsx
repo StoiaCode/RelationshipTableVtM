@@ -57,7 +57,7 @@ function ViewCard(props: {
       )}
       {editHref && (
         <div>
-          <Link className="btn small-btn" href={editHref}>
+          <Link prefetch={false} className="btn small-btn" href={editHref}>
             {e ? "Edit" : "Write something"}
           </Link>
         </div>
@@ -113,7 +113,7 @@ export function CellDialog(props: {
 
         {kind === "character" && (
           <div className="row small">
-            <Link href={`${base}/history?from=${row.id}&to=${col.id}`}>History over the months →</Link>
+            <Link prefetch={false} href={`${base}/history?from=${row.id}&to=${col.id}`}>History over the months →</Link>
             <span className="spacer" />
             <span className="muted">Esc to close</span>
           </div>

@@ -49,7 +49,7 @@ export default async function HistoryPage({
   return (
     <main>
       <h1 className="row">
-        <Link href={`${base}/c/${a.id}`}>
+        <Link prefetch={false} href={`${base}/c/${a.id}`}>
           <CharacterName c={a} scale={0.9} maxPx={32} />
         </Link>
         {self ? (
@@ -57,7 +57,7 @@ export default async function HistoryPage({
         ) : (
           <>
             <span className="muted">and</span>
-            <Link href={`${base}/c/${b.id}`}>
+            <Link prefetch={false} href={`${base}/c/${b.id}`}>
               <CharacterName c={b} scale={0.9} maxPx={32} />
             </Link>
           </>
