@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAdmin, requireAnyAdmin, requireUser, type CurrentUser } from "@/lib/auth";
 import { canEditCharacter, canStyleCharacter, isSectAdmin } from "@/lib/perms";
@@ -9,6 +8,7 @@ import { currentMonthKey, ensureMonth, MONTH_KEY_RE } from "@/lib/months";
 import { exclusionConflict, slugify } from "@/lib/sects";
 import { cleanFontName } from "@/lib/fonts";
 import { contrastText, normalizeHex } from "@/lib/colors";
+import { done, failed, type ActionResult } from "@/lib/result";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -26,11 +26,6 @@ async function isParticipant(monthKey: string, sectId: string, characterId: stri
   return !!(await db.participation.findUnique({
     where: { monthKey_sectId_characterId: { monthKey, sectId, characterId } },
   }));
-}
-
-/** Back to a page with a message in ?error= (for plain form posts). */
-function fail(path: string, message: string): never {
-  redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(message)}`);
 }
 
 /** Puts a character into a sect: current sect, on the sect's list, and playing this month there. */
@@ -184,53 +179,56 @@ async function nextSortOrder() {
   return (max._max.sortOrder ?? 0) + 1;
 }
 
-export async function createCharacter(form: FormData) {
+export async function createCharacter(form: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const name = readName(form);
   const sect = await db.faction.findUnique({ where: { id: String(form.get("sectId") || "") } });
-  if (!name) fail("/me", "Give the character a name.");
-  if (!sect) fail("/me", "Pick a sect for the character.");
+  if (!name) return failed("Give the character a name.");
+  if (!sect) return failed("Pick a sect for the character.");
   const clash = await exclusionConflict(user.id, sect.id);
-  if (clash) fail("/me", `You already have a character in ${clash}; you can't also play in ${sect.name}.`);
+  if (clash) return failed(`You already have a character in ${clash}; you can't also play in ${sect.name}.`);
   const ch = await db.character.create({
     data: { name, ownerId: user.id, sortOrder: await nextSortOrder(), ...readStyle(form) },
   });
   await joinSect(ch.id, sect.id, true);
   revalidatePath("/", "layout");
-  redirect(`/s/${sect.slug}/c/${ch.id}`);
+  return done(`${name} joined ${sect.name}`, `/s/${sect.slug}/c/${ch.id}`);
 }
 
-export async function updateCharacter(form: FormData) {
+export async function updateCharacter(form: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const id = String(form.get("id") || "");
   const ch = await db.character.findUnique({ where: { id } });
-  if (!ch || !canStyleCharacter(user, ch)) return;
+  if (!ch) return failed("That character doesn't exist any more.");
+  if (!canStyleCharacter(user, ch)) return failed("You can't change this character's name or style.");
   const name = readName(form) ?? ch.name;
   await db.character.update({ where: { id }, data: { name, ...readStyle(form) } });
   revalidatePath("/", "layout");
+  return done("Name and style saved");
 }
 
 /**
  * Moves a character to another sect. The old sect keeps them on its list, frozen, and is not told.
  * Players move their own characters (within the exclusion rules); sect admins of the old sect can too.
  */
-export async function changeSect(form: FormData) {
+export async function changeSect(form: FormData): Promise<ActionResult> {
   const user = await requireUser();
-  const back = String(form.get("back") || "/me").startsWith("/") ? String(form.get("back") || "/me") : "/me";
   const ch = await db.character.findUnique({ where: { id: String(form.get("id") || "") } });
   const sect = await db.faction.findUnique({ where: { id: String(form.get("sectId") || "") } });
-  if (!ch || !sect) fail(back, "Character or sect not found.");
-  if (ch.sectId === sect.id) return;
+  if (!ch || !sect) return failed("Character or sect not found.");
+  if (ch.sectId === sect.id) return done(`${ch.name} is already in ${sect.name}`);
   const allowed = ch.ownerId === user.id || (ch.sectId ? isSectAdmin(user, ch.sectId) : user.isAdmin);
-  if (!allowed) fail(back, "You can't move this character.");
+  if (!allowed) return failed("You can't move this character.");
   if (ch.ownerId) {
     const clash = await exclusionConflict(ch.ownerId, sect.id, ch.id);
     if (clash)
-      fail(back, `${ch.ownerId === user.id ? "You have" : "Their player has"} a character in ${clash}, so ${ch.name} can't join ${sect.name}.`);
+      return failed(
+        `${ch.ownerId === user.id ? "You have" : "Their player has"} a character in ${clash}, so ${ch.name} can't join ${sect.name}.`,
+      );
   }
   await joinSect(ch.id, sect.id, ch.status === "ACTIVE");
   revalidatePath("/", "layout");
-  redirect(back);
+  return done(`${ch.name} moved to ${sect.name}`);
 }
 
 // ---------- admin: characters (admins of everything, or of the character's sect) ----------
@@ -240,58 +238,66 @@ async function adminOfCharacter(user: CurrentUser, characterId: string) {
   if (!ch) return null;
   return (ch.sectId ? isSectAdmin(user, ch.sectId) : user.isAdmin) ? ch : null;
 }
+const NOT_YOURS = "That character doesn't exist any more, or isn't in a sect you administer.";
 
-export async function adminCreateCharacter(form: FormData) {
+export async function adminCreateCharacter(form: FormData): Promise<ActionResult> {
   const user = await requireAnyAdmin();
   const name = readName(form);
   const sectId = String(form.get("sectId") || "");
-  if (!name || !isSectAdmin(user, sectId)) return;
+  if (!name) return failed("Give the character a name.");
+  const sect = await db.faction.findUnique({ where: { id: sectId } });
+  if (!sect) return failed("Pick a sect.");
+  if (!isSectAdmin(user, sectId)) return failed(`You can't add characters to ${sect.name}.`);
   const ownerId = String(form.get("ownerId") || "") || null;
   if (ownerId) {
     const clash = await exclusionConflict(ownerId, sectId);
-    if (clash) fail("/admin", `That player already has a character in ${clash}.`);
+    if (clash) return failed(`That player already has a character in ${clash}, so they can't also play in ${sect.name}.`);
   }
   const ch = await db.character.create({ data: { name, ownerId, sortOrder: await nextSortOrder() } });
   await joinSect(ch.id, sectId, true);
   revalidatePath("/", "layout");
+  return done(`Added ${name} to ${sect.name}`);
 }
 
-export async function adminUpdateCharacter(form: FormData) {
+export async function adminUpdateCharacter(form: FormData): Promise<ActionResult> {
   const user = await requireAnyAdmin();
   const ch = await adminOfCharacter(user, String(form.get("id") || ""));
-  if (!ch) return;
+  if (!ch) return failed(NOT_YOURS);
   const ownerId = String(form.get("ownerId") || "") || null;
   const status = String(form.get("status") || "ACTIVE");
-  if (!["ACTIVE", "RETIRED", "DEAD"].includes(status)) return;
-  if (ownerId && !(await db.user.findUnique({ where: { id: ownerId } }))) return;
+  if (!["ACTIVE", "RETIRED", "DEAD"].includes(status)) return failed("Unknown status.");
+  if (ownerId && !(await db.user.findUnique({ where: { id: ownerId } }))) return failed("That player doesn't exist any more.");
   if (ownerId && ownerId !== ch.ownerId && ch.sectId) {
     const clash = await exclusionConflict(ownerId, ch.sectId, ch.id);
-    if (clash) fail("/admin", `That player already has a character in ${clash}, so they can't also play ${ch.name}.`);
+    if (clash) return failed(`That player already has a character in ${clash}, so they can't also play ${ch.name}.`);
   }
   await db.character.update({
     where: { id: ch.id },
     data: { ownerId, status: status as "ACTIVE" | "RETIRED" | "DEAD" },
   });
   revalidatePath("/", "layout");
+  return done(`Saved ${ch.name}`);
 }
 
-export async function adminDeleteCharacter(form: FormData) {
+export async function adminDeleteCharacter(form: FormData): Promise<ActionResult> {
   const user = await requireAnyAdmin();
-  if (form.get("confirm") !== "DELETE") return;
+  if (String(form.get("confirm") || "").trim() !== "DELETE") return failed("Type DELETE in the box first, to confirm.");
   const ch = await adminOfCharacter(user, String(form.get("id") || ""));
-  if (!ch) return;
+  if (!ch) return failed(NOT_YOURS);
   await db.character.delete({ where: { id: ch.id } });
   revalidatePath("/", "layout");
+  return done(`Deleted ${ch.name}`);
 }
 
 /** Takes a character who left off a sect's list, with everything they had in that sect. */
-export async function adminRemoveFromSect(form: FormData) {
+export async function adminRemoveFromSect(form: FormData): Promise<ActionResult> {
   const user = await requireAnyAdmin();
   const characterId = String(form.get("id") || "");
   const sectId = String(form.get("sectId") || "");
-  if (!isSectAdmin(user, sectId)) return;
+  if (!isSectAdmin(user, sectId)) return failed("You don't administer that sect.");
   const ch = await db.character.findUnique({ where: { id: characterId } });
-  if (!ch || ch.sectId === sectId) return; // current members are deleted, not removed
+  if (!ch) return failed("That character doesn't exist any more.");
+  if (ch.sectId === sectId) return failed(`${ch.name} is a current member; delete them instead.`);
   await db.$transaction([
     db.entry.deleteMany({ where: { sectId, OR: [{ fromId: characterId }, { toId: characterId }] } }),
     db.factionEntry.deleteMany({ where: { sectId, characterId } }),
@@ -299,43 +305,49 @@ export async function adminRemoveFromSect(form: FormData) {
     db.sectMembership.deleteMany({ where: { sectId, characterId } }),
   ]);
   revalidatePath("/", "layout");
+  return done(`Removed ${ch.name} from the list`);
 }
 
 // ---------- admin of everything: types, sects, admins ----------
 
-export async function adminSaveRelationType(form: FormData) {
+export async function adminSaveRelationType(form: FormData): Promise<ActionResult> {
   await requireAdmin();
   const id = String(form.get("id") || "");
   const name = String(form.get("name") || "").trim().slice(0, 40);
   const color = normalizeHex(form.get("color"));
   const sortOrder = Math.round(Number(form.get("sortOrder")) || 0);
-  if (!name || !color) return;
+  if (!name) return failed("Give the type a name.");
+  if (!color) return failed("Pick a colour.");
   const textColor = form.get("autoText") === "on" ? contrastText(color) : normalizeHex(form.get("textColor")) ?? contrastText(color);
   const data = { name, color, textColor, sortOrder, archived: form.get("archived") === "on" };
   if (id) await db.relationType.update({ where: { id }, data });
   else await db.relationType.create({ data });
   revalidatePath("/", "layout");
+  return done(id ? `Saved ${name}` : `Added ${name}`);
 }
 
-export async function adminDeleteRelationType(form: FormData) {
+export async function adminDeleteRelationType(form: FormData): Promise<ActionResult> {
   await requireAdmin();
   const id = String(form.get("id") || "");
+  const t = await db.relationType.findUnique({ where: { id } });
+  if (!t) return failed("That type doesn't exist any more.");
   const used =
     (await db.entryType.count({ where: { typeId: id } })) + (await db.factionEntryType.count({ where: { typeId: id } }));
   // Used types are archived so old months keep their colours.
   if (used) await db.relationType.update({ where: { id }, data: { archived: true } });
   else await db.relationType.delete({ where: { id } });
   revalidatePath("/", "layout");
+  return done(used ? `${t.name} is in use, so it was archived` : `Deleted ${t.name}`);
 }
 
-export async function adminSaveFaction(form: FormData) {
+export async function adminSaveFaction(form: FormData): Promise<ActionResult> {
   await requireAdmin();
   const id = String(form.get("id") || "");
   const name = String(form.get("name") || "").trim().slice(0, 60);
   const title = String(form.get("title") || "").trim().slice(0, 80);
   const accent = normalizeHex(form.get("accent")) ?? "#a3243b";
   const sortOrder = Math.round(Number(form.get("sortOrder")) || 0);
-  if (!name) return;
+  if (!name) return failed("Give the sect a name.");
   if (id) {
     await db.faction.update({ where: { id }, data: { name, title: title || name, accent, sortOrder } });
   } else {
@@ -344,17 +356,21 @@ export async function adminSaveFaction(form: FormData) {
     await db.faction.create({ data: { name, slug, title: title || name, accent, sortOrder } });
   }
   revalidatePath("/", "layout");
+  return done(id ? `Saved ${name}` : `Added ${name}`);
 }
 
-export async function adminDeleteFaction(form: FormData) {
+export async function adminDeleteFaction(form: FormData): Promise<ActionResult> {
   await requireAdmin();
-  if (form.get("confirm") !== "DELETE") return;
-  await db.faction.delete({ where: { id: String(form.get("id") || "") } });
+  if (String(form.get("confirm") || "").trim() !== "DELETE") return failed("Type DELETE in the box first, to confirm.");
+  const f = await db.faction.findUnique({ where: { id: String(form.get("id") || "") } });
+  if (!f) return failed("That sect doesn't exist any more.");
+  await db.faction.delete({ where: { id: f.id } });
   revalidatePath("/", "layout");
+  return done(`Deleted ${f.name}`);
 }
 
 /** Sets which pairs of sects one player may not have characters in at the same time. */
-export async function adminSaveExclusions(form: FormData) {
+export async function adminSaveExclusions(form: FormData): Promise<ActionResult> {
   await requireAdmin();
   const ids = new Set((await db.faction.findMany({ select: { id: true } })).map((f) => f.id));
   const pairs = form
@@ -367,12 +383,15 @@ export async function adminSaveExclusions(form: FormData) {
     db.sectExclusion.createMany({ data: pairs.map(([aId, bId]) => ({ aId, bId })), skipDuplicates: true }),
   ]);
   revalidatePath("/", "layout");
+  return done();
 }
 
-export async function adminSetUserAdmin(form: FormData) {
+export async function adminSetUserAdmin(form: FormData): Promise<ActionResult> {
   const me = await requireAdmin();
   const id = String(form.get("id") || "");
-  if (id === me.id) return; // don't lock yourself out
+  if (id === me.id) return failed("You can't change your own admin rights."); // don't lock yourself out
+  const target = await db.user.findUnique({ where: { id } });
+  if (!target) return failed("That player doesn't exist any more.");
   const sectIds = new Set(form.getAll("sectAdmin").map(String));
   const sects = await db.faction.findMany({ select: { id: true } });
   await db.$transaction([
@@ -383,4 +402,5 @@ export async function adminSetUserAdmin(form: FormData) {
     }),
   ]);
   revalidatePath("/", "layout");
+  return done(`Saved ${target.displayName}'s admin rights`);
 }

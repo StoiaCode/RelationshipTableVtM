@@ -3,6 +3,7 @@ import { requireAnyAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { CharacterName } from "@/components/CharacterName";
 import { ImportPanel } from "@/components/ImportPanel";
+import { ActionForm } from "@/components/ActionForm";
 import { listMonthKeys } from "@/lib/data";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
 import {
@@ -25,11 +26,9 @@ const loadChars = () =>
     include: { owner: true, memberships: { select: { sectId: true } } },
   });
 
-// Each edit form has a key built from its saved values: React resets a form after its action runs,
-// and the new key makes it re-mount with the values just saved instead of the old ones.
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+// Each edit form has a key built from its saved values, so after a save it re-mounts showing them.
+export default async function AdminPage() {
   const me = await requireAnyAdmin();
-  const { error } = await searchParams;
   const current = currentMonthKey();
   await ensureMonth(db, current);
   const [users, chars, types, sects, exclusions, sectAdmins] = await Promise.all([
@@ -49,7 +48,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const noSect = me.isAdmin ? chars.filter((c) => !c.sectId) : [];
 
   const ownerForm = (c: Char) => (
-    <form key={`${c.ownerId}|${c.status}`} action={adminUpdateCharacter} className="row">
+    <ActionForm key={`${c.ownerId}|${c.status}`} action={adminUpdateCharacter} className="row">
       <input type="hidden" name="id" value={c.id} />
       <select name="ownerId" defaultValue={c.ownerId ?? ""}>
         <option value="">(nobody)</option>
@@ -65,16 +64,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <option value="DEAD">Dead</option>
       </select>
       <button type="submit">Save</button>
-    </form>
+    </ActionForm>
   );
   const deleteForm = (c: Char) => (
-    <form action={adminDeleteCharacter} className="row">
+    <ActionForm action={adminDeleteCharacter} resetOnSuccess className="row">
       <input type="hidden" name="id" value={c.id} />
       <input name="confirm" placeholder="type DELETE" size={10} />
       <button className="danger" type="submit">
         Delete
       </button>
-    </form>
+    </ActionForm>
   );
 
   return (
@@ -85,7 +84,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           ? "You administer everything: every sect, in every month."
           : `You administer ${mySects.map((s) => s.name).join(", ")}: every character there, in every month.`}
       </p>
-      {error && <div className="notice error">{error}</div>}
 
       <h2>Import a sect&apos;s spreadsheet</h2>
       <ImportPanel sects={mySects.map((s) => ({ id: s.id, name: s.name }))} months={months} defaultMonth={current} />
@@ -142,13 +140,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       <td className="small muted">left for {c.sectId ? sectName.get(c.sectId) : "no sect"}</td>
                       <td className="small muted">{c.owner ? c.owner.displayName : "nobody"} · frozen here</td>
                       <td>
-                        <form action={adminRemoveFromSect}>
+                        <ActionForm action={adminRemoveFromSect}>
                           <input type="hidden" name="id" value={c.id} />
                           <input type="hidden" name="sectId" value={s.id} />
                           <button className="danger" type="submit" title={`Take them off ${s.name}'s list with all their entries there`}>
                             Remove from list
                           </button>
-                        </form>
+                        </ActionForm>
                       </td>
                     </tr>
                   ))}
@@ -176,7 +174,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </table>
         </section>
       )}
-      <form action={adminCreateCharacter} className="row card">
+      <ActionForm action={adminCreateCharacter} resetOnSuccess className="row card">
         <strong>Add character</strong>
         <input name="name" placeholder="Name" required />
         <select name="sectId" required defaultValue={mySects.length === 1 ? mySects[0].id : ""}>
@@ -202,7 +200,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <button className="primary" type="submit">
           Add to this month
         </button>
-      </form>
+      </ActionForm>
 
       {me.isAdmin && (
         <>
@@ -222,7 +220,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
               {sects.map((f) => (
                 <tr key={f.id}>
                   <td>
-                    <form key={`${f.name}|${f.title}|${f.accent}|${f.sortOrder}`} action={adminSaveFaction} className="row">
+                    <ActionForm key={`${f.name}|${f.title}|${f.accent}|${f.sortOrder}`} action={adminSaveFaction} className="row">
                       <input type="hidden" name="id" value={f.id} />
                       <input name="name" defaultValue={f.name} required size={18} />
                       <input name="title" defaultValue={f.title} placeholder="Title" size={30} />
@@ -232,22 +230,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       <Link className="small" href={`/s/${f.slug}`}>
                         /s/{f.slug}
                       </Link>
-                    </form>
+                    </ActionForm>
                   </td>
                   <td>
-                    <form action={adminDeleteFaction} className="row">
+                    <ActionForm action={adminDeleteFaction} resetOnSuccess className="row">
                       <input type="hidden" name="id" value={f.id} />
                       <input name="confirm" placeholder="type DELETE" size={10} />
                       <button className="danger" type="submit">
                         Delete
                       </button>
-                    </form>
+                    </ActionForm>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <form action={adminSaveFaction} className="row card">
+          <ActionForm action={adminSaveFaction} resetOnSuccess className="row card">
             <strong>New sect</strong>
             <input name="name" placeholder="Name" required />
             <input name="title" placeholder="Title, e.g. The Free State of Philadelphia" size={34} />
@@ -256,11 +254,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <button className="primary" type="submit">
               Add
             </button>
-          </form>
+          </ActionForm>
 
           <h3>Sects one player can&apos;t combine</h3>
           <p className="small muted">A ticked pair means one player may not have characters in both sects at the same time.</p>
-          <form key={[...excluded].sort().join()} action={adminSaveExclusions} className="stack">
+          <ActionForm key={[...excluded].sort().join()} action={adminSaveExclusions} className="stack">
             <div className="chips">
               {sects.flatMap((a, i) =>
                 sects.slice(i + 1).map((b) => (
@@ -274,7 +272,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <div>
               <button type="submit">Save</button>
             </div>
-          </form>
+          </ActionForm>
 
           <h2>Relationship types</h2>
           <p className="small muted">Shared by all sects. Deleting a type that is in use archives it instead, so old months keep their colours.</p>
@@ -295,7 +293,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                     </span>
                   </td>
                   <td>
-                    <form
+                    <ActionForm
                       key={`${t.name}|${t.color}|${t.textColor}|${t.sortOrder}|${t.archived}`}
                       action={adminSaveRelationType}
                       className="row"
@@ -312,21 +310,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                         <input type="checkbox" name="archived" defaultChecked={t.archived} /> archived
                       </label>
                       <button type="submit">Save</button>
-                    </form>
+                    </ActionForm>
                   </td>
                   <td>
-                    <form action={adminDeleteRelationType}>
+                    <ActionForm action={adminDeleteRelationType}>
                       <input type="hidden" name="id" value={t.id} />
                       <button className="danger" type="submit">
                         Delete
                       </button>
-                    </form>
+                    </ActionForm>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <form action={adminSaveRelationType} className="row card">
+          <ActionForm action={adminSaveRelationType} resetOnSuccess className="row card">
             <strong>New type</strong>
             <input name="name" placeholder="e.g. Suspicion" required />
             <input type="color" name="color" defaultValue="#00ffff" />
@@ -335,7 +333,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <button className="primary" type="submit">
               Add
             </button>
-          </form>
+          </ActionForm>
 
           <h2>Players and admins</h2>
           <p className="small muted">
@@ -368,7 +366,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                       {u.id === me.id ? (
                         <span className="muted small">you (everything)</span>
                       ) : (
-                        <form key={`${u.isAdmin}|${[...theirs].sort().join()}`} action={adminSetUserAdmin} className="row">
+                        <ActionForm key={`${u.isAdmin}|${[...theirs].sort().join()}`} action={adminSetUserAdmin} className="row">
                           <input type="hidden" name="id" value={u.id} />
                           <label className="inline small">
                             <input type="checkbox" name="isAdmin" defaultChecked={u.isAdmin} /> everything
@@ -379,7 +377,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                             </label>
                           ))}
                           <button type="submit">Save</button>
-                        </form>
+                        </ActionForm>
                       )}
                     </td>
                   </tr>

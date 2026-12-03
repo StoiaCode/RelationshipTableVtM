@@ -7,10 +7,10 @@ import { CharacterName } from "@/components/CharacterName";
 import { ParticipationToggle } from "@/components/ParticipationToggle";
 import { StyleEditor } from "@/components/StyleEditor";
 import { changeSect, createCharacter } from "@/app/actions";
+import { ActionForm } from "@/components/ActionForm";
 
-export default async function MyCharactersPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function MyCharactersPage() {
   const user = await requireUser();
-  const { error } = await searchParams;
   const key = currentMonthKey();
   await ensureMonth(db, key);
   const [chars, sects, exclusions] = await Promise.all([
@@ -26,7 +26,6 @@ export default async function MyCharactersPage({ searchParams }: { searchParams:
   return (
     <main>
       <h1>My characters</h1>
-      {error && <div className="notice error">{error}</div>}
       {chars.length === 0 && (
         <p className="muted">
           You don&apos;t have any characters yet. Create one below, or ask an admin to link a character from the old spreadsheet to your
@@ -47,7 +46,7 @@ export default async function MyCharactersPage({ searchParams }: { searchParams:
                 <CharacterName c={c} scale={0.9} maxPx={32} />
               )}
               <span className="spacer" />
-              <form action={changeSect} className="row" key={c.sectId ?? "none"}>
+              <ActionForm action={changeSect} className="row" key={c.sectId ?? "none"}>
                 <input type="hidden" name="id" value={c.id} />
                 <select name="sectId" defaultValue={c.sectId ?? ""} aria-label="Sect">
                   {!c.sectId && <option value="">(no sect)</option>}
@@ -60,7 +59,7 @@ export default async function MyCharactersPage({ searchParams }: { searchParams:
                 <button type="submit" title="Move the character to the chosen sect">
                   Change sect
                 </button>
-              </form>
+              </ActionForm>
               {c.sectId && (
                 <span className="muted small">{playing ? `Playing in ${monthLabel(key)}` : "Not playing this month"}</span>
               )}

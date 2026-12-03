@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { toast, UNEXPECTED } from "@/lib/toast";
 import { useRouter } from "next/navigation";
 import { applyImport, previewImport, type PreviewResult } from "@/app/(plain)/admin/importActions";
 import type { CellDiff, ImportMode, ImportReport } from "@/lib/sheetImport";
@@ -98,22 +99,38 @@ export function ImportPanel({
     setError(null);
     setDone(null);
     start(async () => {
-      const res = await previewImport(fd);
-      if (res.ok) setPreview(res);
-      else setError(res.error);
+      try {
+        const res = await previewImport(fd);
+        if (res.ok) setPreview(res);
+        else setError(res.error);
+      } catch (err) {
+        console.error(err);
+        setError("Couldn't read the file: something went wrong. Try again, or reload the page.");
+      }
     });
   }
 
   function apply() {
     if (!preview) return;
     start(async () => {
-      const res = await applyImport({ draftId: preview.draftId, sect, month, mode });
+      let res: Awaited<ReturnType<typeof applyImport>>;
+      try {
+        res = await applyImport({ draftId: preview.draftId, sect, month, mode });
+      } catch (err) {
+        console.error(err);
+        toast.error(UNEXPECTED);
+        return;
+      }
       if (res.ok) {
+        toast.ok("Spreadsheet imported");
         setDone(res.report);
         setPreview(null);
         if (fileRef.current) fileRef.current.value = "";
         router.refresh();
-      } else setError(res.error);
+      } else {
+        setError(res.error);
+        toast.error(res.error);
+      }
     });
   }
 

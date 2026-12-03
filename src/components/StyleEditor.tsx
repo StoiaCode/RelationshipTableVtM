@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { CharacterName, type NameStyle } from "./CharacterName";
 import { FontPicker } from "./FontPicker";
+import { ActionForm } from "./ActionForm";
+import type { ActionResult } from "@/lib/result";
 import { googleFontsHref } from "@/lib/fonts";
 
 /**
@@ -16,7 +18,7 @@ export function StyleEditor({
   submitLabel,
   children,
 }: {
-  action: (form: FormData) => void | Promise<void>;
+  action: (form: FormData) => Promise<ActionResult>;
   id?: string;
   initial?: Partial<NameStyle>;
   submitLabel: string;
@@ -36,7 +38,7 @@ export function StyleEditor({
   const previewHref = googleFontsHref([s.nameFont]);
 
   return (
-    <form action={action} className="stack">
+    <ActionForm action={action} className="stack">
       {previewHref && <link rel="stylesheet" href={previewHref} />}
       {id && <input type="hidden" name="id" value={id} />}
       <div className="card" style={{ textAlign: "center", padding: "1.25rem" }}>
@@ -77,6 +79,6 @@ export function StyleEditor({
           {submitLabel}
         </button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

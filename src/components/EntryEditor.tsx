@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { saveEntry, saveFactionEntry } from "@/app/actions";
 import type { EntryLite, RelType } from "@/lib/data";
 import { contrastText } from "@/lib/colors";
+import { toast, UNEXPECTED } from "@/lib/toast";
 
 type Target =
   | { kind: "character"; fromId: string; toId: string }
@@ -40,14 +41,24 @@ export function EntryEditor({
   function save() {
     setError(null);
     start(async () => {
-      const res =
-        target.kind === "character"
-          ? await saveEntry({ sectId, monthKey, fromId: target.fromId, toId: target.toId, text, typeIds })
-          : await saveFactionEntry({ sectId, monthKey, characterId: target.characterId, factionId: target.factionId, text, typeIds });
+      let res: Awaited<ReturnType<typeof saveEntry>>;
+      try {
+        res =
+          target.kind === "character"
+            ? await saveEntry({ sectId, monthKey, fromId: target.fromId, toId: target.toId, text, typeIds })
+            : await saveFactionEntry({ sectId, monthKey, characterId: target.characterId, factionId: target.factionId, text, typeIds });
+      } catch (err) {
+        console.error(err);
+        res = { ok: false, error: UNEXPECTED };
+      }
       if (res.ok) {
         setSaved({ text, typeIds });
         setJustSaved(true);
-      } else setError(res.error);
+        toast.ok();
+      } else {
+        setError(res.error);
+        toast.error(res.error);
+      }
     });
   }
 

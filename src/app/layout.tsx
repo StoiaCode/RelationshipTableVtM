@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { appUrl, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { googleFontsHref } from "@/lib/fonts";
+import { Toaster } from "@/components/Toaster";
 
 const TITLE = "Kindred of Philadelphia";
 const DESCRIPTION = "Who thinks what of whom among the Kindred of Philadelphia, month by month.";
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         {children}
+        <Toaster />
       </body>
     </html>
   );
