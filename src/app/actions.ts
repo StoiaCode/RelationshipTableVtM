@@ -641,7 +641,9 @@ export async function adminDeleteRelationType(form: FormData): Promise<ActionRes
   const t = await db.relationType.findUnique({ where: { id } });
   if (!t) return failed("That type doesn't exist any more.");
   const used =
-    (await db.entryType.count({ where: { typeId: id } })) + (await db.factionEntryType.count({ where: { typeId: id } }));
+    (await db.entryType.count({ where: { typeId: id } })) +
+    (await db.factionEntryType.count({ where: { typeId: id } })) +
+    (await db.crossEntryType.count({ where: { typeId: id } }));
   // Used types are archived so old months keep their colours.
   if (used) await db.relationType.update({ where: { id }, data: { archived: true } });
   else await db.relationType.delete({ where: { id } });
