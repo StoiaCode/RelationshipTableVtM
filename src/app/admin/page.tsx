@@ -16,6 +16,8 @@ import {
   adminUpdateCharacter,
 } from "@/app/actions";
 
+// Each edit form has a key built from its saved values: React resets a form after its action runs,
+// and the new key makes it re-mount with the values just saved instead of the old ones.
 export default async function AdminPage() {
   const me = await requireAdmin();
   const current = currentMonthKey();
@@ -63,7 +65,7 @@ export default async function AdminPage() {
               </td>
               <td className="small muted">{c.playerHint ?? ""}</td>
               <td>
-                <form action={adminUpdateCharacter} className="row">
+                <form key={`${c.ownerId}|${c.status}`} action={adminUpdateCharacter} className="row">
                   <input type="hidden" name="id" value={c.id} />
                   <select name="ownerId" defaultValue={c.ownerId ?? ""}>
                     <option value="">(nobody)</option>
@@ -130,7 +132,7 @@ export default async function AdminPage() {
                 </span>
               </td>
               <td>
-                <form action={adminSaveRelationType} className="row">
+                <form key={`${t.name}|${t.color}|${t.textColor}|${t.sortOrder}|${t.archived}`} action={adminSaveRelationType} className="row">
                   <input type="hidden" name="id" value={t.id} />
                   <input name="name" defaultValue={t.name} size={14} required />
                   <input type="color" name="color" defaultValue={t.color} title="Colour" />
@@ -174,7 +176,7 @@ export default async function AdminPage() {
           {factions.map((f) => (
             <tr key={f.id}>
               <td>
-                <form action={adminSaveFaction} className="row">
+                <form key={`${f.name}|${f.sortOrder}`} action={adminSaveFaction} className="row">
                   <input type="hidden" name="id" value={f.id} />
                   <input name="name" defaultValue={f.name} required />
                   <input type="number" name="sortOrder" defaultValue={f.sortOrder} style={{ width: "4rem" }} />
@@ -228,7 +230,7 @@ export default async function AdminPage() {
                 {u.id === me.id ? (
                   <span className="muted small">you</span>
                 ) : (
-                  <form action={adminSetUserAdmin} className="row">
+                  <form key={String(u.isAdmin)} action={adminSetUserAdmin} className="row">
                     <input type="hidden" name="id" value={u.id} />
                     <label className="inline">
                       <input type="checkbox" name="isAdmin" defaultChecked={u.isAdmin} /> admin
