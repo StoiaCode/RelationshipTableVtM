@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { CharacterName, type NameStyle } from "./CharacterName";
-import { FONT_CHOICES, SYSTEM_FONTS, googleFontsHref } from "@/lib/fonts";
+import { FontPicker } from "./FontPicker";
+import { googleFontsHref } from "@/lib/fonts";
 
 /**
  * Name + font + colours with a live preview. Posts to the given server action.
@@ -45,23 +46,8 @@ export function StyleEditor({
         <div className="muted small">Name</div>
         <input name="name" required value={s.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} maxLength={80} />
       </label>
+      <FontPicker name="nameFont" value={s.nameFont} onChange={(f) => set("nameFont", f)} preview={s.name} />
       <div className="row">
-        <label className="inline">
-          Font
-          <input
-            name="nameFont"
-            list="font-choices"
-            value={s.nameFont ?? ""}
-            onChange={(e) => set("nameFont", e.target.value || null)}
-            placeholder="default"
-            style={{ width: "13rem" }}
-          />
-          <datalist id="font-choices">
-            {[...FONT_CHOICES, ...SYSTEM_FONTS].sort().map((f) => (
-              <option key={f} value={f} />
-            ))}
-          </datalist>
-        </label>
         <label className="inline">
           Size
           <input name="nameSize" type="number" min={10} max={48} value={s.nameSize} onChange={(e) => set("nameSize", Number(e.target.value))} style={{ width: "4.5rem" }} />
@@ -85,7 +71,6 @@ export function StyleEditor({
         </label>
         {s.nameBg && <input type="color" name="nameBg" value={s.nameBg} onChange={(e) => set("nameBg", e.target.value)} />}
       </div>
-      <div className="small muted">Any font from fonts.google.com works: type its exact name.</div>
       {children}
       <div>
         <button className="primary" type="submit">

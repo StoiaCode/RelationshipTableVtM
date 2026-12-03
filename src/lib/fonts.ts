@@ -1,15 +1,57 @@
-// Fonts players can pick for their character's name. The first block are the fonts already used
-// in the spreadsheet; any other Google Font can be typed in by name.
-export const FONT_CHOICES = [
-  "Alex Brush", "Bad Script", "Bellefair", "Berkshire Swash", "Beth Ellen", "Brawler", "Caveat",
-  "Cherry Cream Soda", "Cinzel", "Cinzel Decorative", "Comforter Brush", "Fredericka the Great",
-  "Hachi Maru Pop", "MedievalSharp", "Merriweather", "Nanum Myeongjo", "Nothing You Could Do",
-  "Oswald", "Pacifico", "Permanent Marker", "Rock Salt", "Russo One", "UnifrakturMaguntia", "Workbench",
-  // extras
-  "Almendra", "Butcherman", "Creepster", "Dancing Script", "Eater", "Great Vibes", "Grenze Gotisch",
-  "IM Fell English", "Kaushan Script", "Lobster", "Metamorphous", "Monoton", "Nosifer", "Orbitron",
-  "Pirata One", "Playfair Display", "Press Start 2P", "Sacramento", "Special Elite", "Uncial Antiqua",
+// Fonts players pick from for their character's name, grouped by mood. Includes every font the
+// spreadsheet used. Any other Google Font can still be entered by name in the picker.
+export const FONT_GROUPS: { label: string; fonts: string[] }[] = [
+  {
+    label: "Gothic & old",
+    fonts: [
+      "UnifrakturMaguntia", "Jacquard 24", "Texturina", "Grenze Gotisch", "Pirata One", "New Rocker", "Germania One",
+      "MedievalSharp", "Almendra", "Uncial Antiqua", "IM Fell English", "Metamorphous", "Eagle Lake",
+      "Cinzel", "Cinzel Decorative", "Fredericka the Great", "Berkshire Swash", "Bellefair",
+    ],
+  },
+  {
+    label: "Elegant script",
+    fonts: [
+      "Alex Brush", "Great Vibes", "Pinyon Script", "Parisienne", "Allura", "Tangerine", "Italianno",
+      "Monsieur La Doulaise", "Sacramento", "Comforter Brush", "Beth Ellen", "Dancing Script", "Kaushan Script",
+      "Pacifico", "Lobster",
+    ],
+  },
+  {
+    label: "Handwritten",
+    fonts: [
+      "Caveat", "Bad Script", "Nothing You Could Do", "Homemade Apple", "La Belle Aurore", "Cedarville Cursive",
+      "Reenie Beanie", "Shadows Into Light", "Indie Flower", "Rock Salt", "Permanent Marker", "Hachi Maru Pop",
+    ],
+  },
+  {
+    label: "Horror",
+    fonts: ["Creepster", "Nosifer", "Eater", "Butcherman", "Metal Mania", "Rubik Wet Paint", "Rubik Glitch", "Special Elite", "Henny Penny"],
+  },
+  {
+    label: "Bold & display",
+    fonts: [
+      "Oswald", "Bebas Neue", "Anton", "Russo One", "Black Ops One", "Bungee", "Abril Fatface", "Righteous",
+      "Cherry Cream Soda", "Monoton", "Workbench",
+    ],
+  },
+  {
+    label: "Classic",
+    fonts: [
+      "Playfair Display", "Cormorant Garamond", "EB Garamond", "Libre Baskerville", "Merriweather", "Lora",
+      "Spectral", "Nanum Myeongjo", "Brawler", "Georgia", "Times New Roman",
+    ],
+  },
+  {
+    label: "Modern & tech",
+    fonts: [
+      "Montserrat", "Raleway", "Josefin Sans", "Orbitron", "Audiowide", "Press Start 2P", "VT323",
+      "Share Tech Mono", "Arial", "Verdana", "Courier New",
+    ],
+  },
 ];
+
+export const FONT_CHOICES = FONT_GROUPS.flatMap((g) => g.fonts);
 
 // Installed on nearly every system; never requested from Google.
 export const SYSTEM_FONTS = ["Arial", "Courier New", "Georgia", "Times New Roman", "Verdana"];
@@ -22,11 +64,13 @@ export function cleanFontName(v: unknown): string | null {
   return s && FONT_NAME_RE.test(s) ? s : null;
 }
 
-export function googleFontsHref(fonts: (string | null | undefined)[]): string | null {
+/** `text` limits the download to those letters (used for the picker's previews). */
+export function googleFontsHref(fonts: (string | null | undefined)[], text?: string): string | null {
   const names = [...new Set(fonts.filter((f): f is string => !!f && FONT_NAME_RE.test(f)))]
     .filter((f) => !SYSTEM_FONTS.includes(f))
     .sort();
   if (!names.length) return null;
   const families = names.map((n) => `family=${n.replace(/ /g, "+")}`).join("&");
-  return `https://fonts.googleapis.com/css2?${families}&display=swap`;
+  const only = text ? `&text=${encodeURIComponent([...new Set(text)].sort().join(""))}` : "";
+  return `https://fonts.googleapis.com/css2?${families}${only}&display=swap`;
 }
