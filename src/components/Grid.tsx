@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CharacterName, type NameStyle } from "./CharacterName";
 import type { CharLite, EntryLite, RelType } from "@/lib/data";
-import { EntryView } from "./EntryView";
+import { CellDialog } from "./CellDialog";
 import { contrastText, typesBackground } from "@/lib/colors";
 
 export type GridCol = { id: string; name: string; style?: NameStyle };
@@ -30,6 +30,154 @@ export function cellStyle(e: EntryLite | undefined, typeById: Map<string, RelTyp
   return {};
 }
 
+const MIN_ZOOM = 0.2;
+const MAX_ZOOM = 2;
+const OVERVIEW_BELOW = 0.55; // below this zoom, cells show only their colour
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+
+/**
+ * Pan (drag with the mouse) and zoom (ctrl/⌘ + wheel, trackpad pinch, two-finger pinch on touch screens)
+ * for the big grid. Zoom uses CSS `zoom` on the table, so sticky headers keep working, and is applied
+ * straight to the DOM so it stays fluid with ~1500 cells.
+ */
+function usePanZoom(storageKey: string) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef(1);
+  const [zoomLabel, setZoomLabel] = useState(100);
+  const suppressClick = useRef(false);
+
+  const setZoom = useCallback(
+    (next: number, anchor?: { x: number; y: number }) => {
+      const el = wrapRef.current;
+      if (!el) return;
+      const prev = zoomRef.current;
+      next = clampZoom(next);
+      if (Math.abs(next - prev) < 0.001) return;
+      const rect = el.getBoundingClientRect();
+      const ax = anchor ? anchor.x - rect.left : el.clientWidth / 2;
+      const ay = anchor ? anchor.y - rect.top : el.clientHeight / 2;
+      const ratio = next / prev;
+      const left = (el.scrollLeft + ax) * ratio - ax;
+      const top = (el.scrollTop + ay) * ratio - ay;
+      zoomRef.current = next;
+      el.style.setProperty("--z", String(next));
+      el.classList.toggle("overview", next < OVERVIEW_BELOW);
+      el.scrollLeft = left;
+      el.scrollTop = top;
+      setZoomLabel(Math.round(next * 100));
+      try {
+        localStorage.setItem(storageKey, String(next));
+      } catch {}
+    },
+    [storageKey],
+  );
+
+  const fit = useCallback(() => {
+    const el = wrapRef.current;
+    const table = el?.querySelector("table");
+    if (!el || !table) return;
+    const z = zoomRef.current;
+    const w = table.getBoundingClientRect().width;
+    const h = table.getBoundingClientRect().height;
+    setZoom(z * Math.min(el.clientWidth / w, el.clientHeight / h) * 0.98);
+    el.scrollLeft = 0;
+    el.scrollTop = 0;
+  }, [setZoom]);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    try {
+      const saved = Number(localStorage.getItem(storageKey));
+      if (saved) setZoom(saved);
+    } catch {}
+
+    // ctrl/⌘ + wheel, and trackpad pinch (browsers report it as ctrl + wheel)
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      setZoom(zoomRef.current * Math.exp(-delta * 0.0015), { x: e.clientX, y: e.clientY });
+    };
+
+    // mouse drag to pan; two fingers to pinch on touch screens (one finger scrolls natively)
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinchDist = 0;
+    let drag: { x: number; y: number; left: number; top: number; moved: boolean } | null = null;
+
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2) {
+          const [a, b] = [...touches.values()];
+          pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+        }
+        return;
+      }
+      if (e.button !== 0 || (e.target as HTMLElement).closest("input,select,textarea,button")) return;
+      drag = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false };
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        if (!touches.has(e.pointerId)) return;
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (touches.size === 2 && pinchDist > 0) {
+          const [a, b] = [...touches.values()];
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          setZoom(zoomRef.current * (d / pinchDist), { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+          pinchDist = d;
+        }
+        return;
+      }
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        el.classList.add("dragging");
+      }
+      el.scrollLeft = drag.left - dx;
+      el.scrollTop = drag.top - dy;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        touches.delete(e.pointerId);
+        if (touches.size < 2) pinchDist = 0;
+        return;
+      }
+      if (drag?.moved) {
+        suppressClick.current = true; // the release after a drag is not a click on a cell
+        setTimeout(() => (suppressClick.current = false), 0);
+      }
+      drag = null;
+      el.classList.remove("dragging");
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [setZoom, storageKey]);
+
+  const onClickCapture = useCallback((e: React.MouseEvent) => {
+    if (suppressClick.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, []);
+
+  return { wrapRef, zoomRef, zoomLabel, setZoom, fit, onClickCapture };
+}
+
 export function Grid(props: Props) {
   const { monthKey, rows, cols, entries, types, userId, kind, editableIds } = props;
   const typeById = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
@@ -38,6 +186,10 @@ export function Grid(props: Props) {
   const [mine, setMine] = useState(false);
   const [typeFilter, setTypeFilter] = useState("");
   const [open, setOpen] = useState<{ row: CharLite; col: GridCol } | null>(null);
+  const { wrapRef, zoomRef, zoomLabel, setZoom, fit, onClickCapture } = usePanZoom(`grid-zoom-${kind}`);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const hoverStyle = useRef<HTMLStyleElement>(null);
+  const closeDialog = useCallback(() => setOpen(null), []);
 
   const needle = q.trim().toLowerCase();
   const shownRows = rows.filter(
@@ -45,12 +197,21 @@ export function Grid(props: Props) {
   );
   const shownCols = kind === "character" && needle && !mine ? cols.filter((c) => c.name.toLowerCase().includes(needle)) : cols;
 
-  const openEntry = open ? entries[`${open.row.id}|${open.col.id}`] : undefined;
-  const reverse = open && kind === "character" ? entries[`${open.col.id}|${open.row.id}`] : undefined;
+  // highlight the column under the pointer (the row is done in CSS) without re-rendering the table
+  const onMouseOver = (e: React.MouseEvent) => {
+    const c = (e.target as HTMLElement).closest("[data-c]")?.getAttribute("data-c");
+    if (hoverStyle.current)
+      hoverStyle.current.textContent = c ? `table.rel [data-c="${CSS.escape(c)}"]{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}` : "";
+  };
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else shellRef.current?.requestFullscreen?.();
+  };
 
   return (
-    <>
-      <div className="row" style={{ marginBottom: ".75rem" }}>
+    <div ref={shellRef} className="grid-shell">
+      <div className="row grid-toolbar">
         <input placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="inline">
           <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only my characters
@@ -66,15 +227,34 @@ export function Grid(props: Props) {
             ))}
           </select>
         </label>
+        <span className="spacer" />
+        <div className="zoom-controls" role="group" aria-label="Zoom">
+          <button type="button" onClick={() => setZoom(zoomRef.current / 1.25)} title="Zoom out (Ctrl + scroll)">
+            −
+          </button>
+          <button type="button" className="zoom-value" onClick={() => setZoom(1)} title="Back to 100%">
+            {zoomLabel}%
+          </button>
+          <button type="button" onClick={() => setZoom(zoomRef.current * 1.25)} title="Zoom in (Ctrl + scroll)">
+            +
+          </button>
+          <button type="button" onClick={fit} title="Fit the whole table">
+            Fit
+          </button>
+          <button type="button" onClick={toggleFullscreen} title="Fullscreen">
+            ⛶
+          </button>
+        </div>
       </div>
 
-      <div className="grid-wrap">
+      <style ref={hoverStyle} />
+      <div ref={wrapRef} className="grid-wrap" onClickCapture={onClickCapture} onMouseOver={onMouseOver} onMouseLeave={onMouseOver}>
         <table className="rel">
           <thead>
             <tr>
               <th className="corner">{kind === "character" ? "Row thinks of column →" : "Character → sect"}</th>
               {shownCols.map((c) => (
-                <th key={c.id}>
+                <th key={c.id} data-c={c.id}>
                   {c.style ? <CharacterName c={c.style} scale={0.75} maxPx={22} /> : <strong>{c.name}</strong>}
                 </th>
               ))}
@@ -84,7 +264,7 @@ export function Grid(props: Props) {
             {shownRows.map((r) => (
               <tr key={r.id}>
                 <th>
-                  <Link href={`/c/${r.id}?m=${monthKey}`}>
+                  <Link href={`/c/${r.id}?m=${monthKey}`} draggable={false}>
                     <CharacterName c={r} scale={0.75} maxPx={22} />
                   </Link>
                 </th>
@@ -94,6 +274,7 @@ export function Grid(props: Props) {
                   return (
                     <td
                       key={c.id}
+                      data-c={c.id}
                       className={[e ? "" : "empty", kind === "character" && r.id === c.id ? "self" : ""].join(" ")}
                       style={{ ...cellStyle(e, typeById), opacity: faded ? 0.18 : 1 }}
                       onClick={() => (e || editable.has(r.id)) && setOpen({ row: r, col: c })}
@@ -108,40 +289,22 @@ export function Grid(props: Props) {
           </tbody>
         </table>
       </div>
+      <p className="small muted grid-hint">Drag to move around · Ctrl + scroll or pinch to zoom · click a cell to read it.</p>
 
       {open && (
-        <div className="modal-back" onClick={() => setOpen(null)}>
-          <div className="modal stack" onClick={(e) => e.stopPropagation()}>
-            <div className="row">
-              <CharacterName c={open.row} scale={0.9} maxPx={30} />
-              <span className="muted">{kind === "character" && open.row.id === open.col.id ? "about themself" : "→"}</span>
-              {!(kind === "character" && open.row.id === open.col.id) &&
-                (open.col.style ? <CharacterName c={open.col.style} scale={0.9} maxPx={30} /> : <strong>{open.col.name}</strong>)}
-              <span className="spacer" />
-              <button onClick={() => setOpen(null)}>Close</button>
-            </div>
-            <EntryView e={openEntry} typeById={typeById} />
-            {reverse && open.row.id !== open.col.id && (
-              <>
-                <h3>And the other way around</h3>
-                <EntryView e={reverse} typeById={typeById} />
-              </>
-            )}
-            <div className="row">
-              {editable.has(open.row.id) && (
-                <Link className="btn primary" href={`/c/${open.row.id}?m=${monthKey}#${kind === "faction" ? "sect-" : "to-"}${open.col.id}`}>
-                  Edit
-                </Link>
-              )}
-              {kind === "character" && (
-                <Link className="btn" href={`/history?from=${open.row.id}&to=${open.col.id}`}>
-                  History over the months
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
+        <CellDialog
+          kind={kind}
+          monthKey={monthKey}
+          row={{ id: open.row.id, name: open.row.name, style: open.row }}
+          col={open.col}
+          entry={entries[`${open.row.id}|${open.col.id}`]}
+          reverse={kind === "character" ? entries[`${open.col.id}|${open.row.id}`] : undefined}
+          typeById={typeById}
+          canEditRow={editable.has(open.row.id)}
+          canEditCol={kind === "character" && editable.has(open.col.id)}
+          onClose={closeDialog}
+        />
       )}
-    </>
+    </div>
   );
 }
