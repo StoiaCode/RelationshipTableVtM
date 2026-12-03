@@ -298,3 +298,10 @@ table.rel td.masked::after { content: ""; position: absolute; left: 18%; right: 
 .grid-sub { font-size: .68rem; font-weight: normal; color: var(--muted); white-space: nowrap; }
 .masked-note { font-style: italic; }
 .cross-optin { margin: .25rem 0 1rem; }
+
+/* Updates */
+.nav-badge { display: inline-block; min-width: 1.2em; margin-left: .3em; padding: 0 .35em; border-radius: 999px; background: var(--accent); color: #fff; font-size: .72rem; line-height: 1.35; text-align: center; vertical-align: 1px; }
+.notice-item.unread { border-left: 3px solid var(--accent); }
+.new-tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-2, var(--accent)); font-weight: 700; }
+.before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .6rem; }
+@media (max-width: 700px) { .before-after { grid-template-columns: 1fr; } }

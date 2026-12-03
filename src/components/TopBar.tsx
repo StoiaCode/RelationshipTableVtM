@@ -15,11 +15,14 @@ export function TopBar({
   sect,
   sects,
   fallback,
+  unread = 0,
 }: {
   user: CurrentUser | null;
   sect?: SectLite;
   sects: SectLite[];
   fallback?: SectLite | null;
+  /** notices on the Updates page not seen yet */
+  unread?: number;
 }) {
   const tables = sect ?? fallback ?? null;
   const [main, rest] = sect ? splitTitle(sect.title || sect.name) : ["Philadelphia", "Kindred relations"];
@@ -64,6 +67,9 @@ export function TopBar({
             </>
           )}
           <Link href="/me">My characters</Link>
+          <Link prefetch={false} href="/updates" title="Changes to what others wrote about your characters">
+            Updates{unread > 0 && <span className="nav-badge">{unread > 99 ? "99+" : unread}</span>}
+          </Link>
           {isAnyAdmin && <Link href="/admin">Admin</Link>}
         </nav>
       )}

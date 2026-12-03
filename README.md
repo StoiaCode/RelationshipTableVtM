@@ -32,6 +32,10 @@ think of everyone else, and every month is kept as its own snapshot.
   admins of the writer) can read an opinion; everyone else sees a crossed-out cell until the player of the character
   it is about reveals it. Opting out or sharing a sect later hides the opinions without deleting them. They carry
   over month by month and don't count for the Stats page.
+- **Updates tab** with a counter in the top bar: when another player's character adds, changes or removes their entry
+  about one of your characters (in a sect table you can see, or a cross-sect opinion once your character is in those
+  tables), with before and after. Several saves in a row are one change; month carry-over and imports don't count.
+  Opening the tab marks everything read; notices are kept for 60 days.
 
 Stack: Next.js 15, PostgreSQL 17 and Prisma, all in Docker Compose.
 

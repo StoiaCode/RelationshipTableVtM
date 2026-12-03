@@ -20,6 +20,7 @@ model User {
   sessions    Session[]
   characters  Character[]
   sectAdmins  SectAdmin[]
+  notices     Notice[]
 }
 
 model Session {
@@ -83,6 +84,8 @@ model Character {
   memberships    SectMembership[]
   crossFrom      CrossEntry[]     @relation("CrossFrom")
   crossTo        CrossEntry[]     @relation("CrossTo")
+  noticesFrom    Notice[]         @relation("NoticeFrom")
+  noticesTo      Notice[]         @relation("NoticeTo")
 }
 
 /// Whether a relation type counts as a positive or negative feeling on the Stats page.
@@ -127,6 +130,7 @@ model Faction {
   relEntries     Entry[]
   exclusionsA    SectExclusion[]  @relation("ExclusionA")
   exclusionsB    SectExclusion[]  @relation("ExclusionB")
+  notices        Notice[]
 }
 
 /// Every sect a character has ever been in. A character who leaves stays on the old sect's list
@@ -270,4 +274,36 @@ model CrossEntryType {
   type    RelationType @relation(fields: [typeId], references: [id], onDelete: Cascade)
 
   @@id([entryId, typeId])
+}
+
+enum NoticeKind {
+  SECT
+  CROSS
+}
+
+/// "Someone's character added, changed or removed their entry about your character", for the Updates tab.
+/// Saves in a row by the same character on the same entry update one unread notice, which keeps the first
+/// `before`. A null text means there was no entry (before) or it was removed (after).
+model Notice {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind          NoticeKind
+  monthKey      String
+  // the sect table, for SECT notices
+  sectId        String?
+  sect          Faction?   @relation(fields: [sectId], references: [id], onDelete: Cascade)
+  fromId        String
+  from          Character  @relation("NoticeFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId          String
+  to            Character  @relation("NoticeTo", fields: [toId], references: [id], onDelete: Cascade)
+  beforeText    String?
+  beforeTypeIds String[]
+  afterText     String?
+  afterTypeIds  String[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  readAt        DateTime?
+
+  @@index([userId, readAt])
 }

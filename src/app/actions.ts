@@ -6,7 +6,8 @@ import { db } from "@/lib/db";
 import { requireAdmin, requireAnyAdmin, requireUser, type CurrentUser } from "@/lib/auth";
 import { canEditCharacter, canManageCharacter, isAdminOfCharacter, isCurrentIn, isSectAdmin } from "@/lib/perms";
 import { currentMonthKey, ensureMonth, isCurrentMonth, MONTH_KEY_RE } from "@/lib/months";
-import { shareSect } from "@/lib/cross";
+import { crossMonth, shareSect } from "@/lib/cross";
+import { markAllRead, noteChange } from "@/lib/notices";
 import { exclusionConflict, slugify } from "@/lib/sects";
 import { cleanFontName } from "@/lib/fonts";
 import { contrastText, normalizeHex } from "@/lib/colors";
@@ -79,8 +80,10 @@ export async function saveEntry(input: {
   const text = String(input.text ?? "").slice(0, MAX_TEXT);
   const typeIds = await validTypeIds(input.typeIds);
   const where = { monthKey_sectId_fromId_toId: { monthKey, sectId, fromId, toId } };
+  const prev = await db.entry.findUnique({ where, include: { types: true } });
+  const removing = !text.trim() && typeIds.length === 0;
 
-  if (!text.trim() && typeIds.length === 0) {
+  if (removing) {
     await db.entry.deleteMany({ where: { monthKey, sectId, fromId, toId } });
   } else {
     await db.$transaction(async (tx) => {
@@ -95,6 +98,20 @@ export async function saveEntry(input: {
         await tx.entryType.createMany({ data: typeIds.map((typeId) => ({ entryId: entry.id, typeId })) });
     });
   }
+  // the player of `to` hears of it, if they can see this table
+  const to = await db.character.findUnique({ where: { id: toId }, select: { ownerId: true, sectId: true, secondSectId: true } });
+  if (to && isCurrentIn(to, sectId))
+    await noteChange({
+      kind: "SECT",
+      monthKey,
+      sectId,
+      fromId,
+      toId,
+      recipientId: to.ownerId,
+      writerId: from.ownerId,
+      before: prev ? { text: prev.text, typeIds: prev.types.map((t) => t.typeId) } : null,
+      after: removing ? null : { text, typeIds },
+    });
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -134,6 +151,14 @@ export async function saveFactionEntry(input: {
     });
   }
   revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+// ---------- updates ----------
+
+export async function markNoticesRead(): Promise<Result> {
+  const user = await requireUser();
+  await markAllRead(user.id);
   return { ok: true };
 }
 
@@ -196,7 +221,9 @@ export async function saveCrossEntry(input: {
   const text = String(input.text ?? "").slice(0, MAX_TEXT);
   const typeIds = await validTypeIds(input.typeIds);
   const where = { monthKey_fromId_toId: { monthKey, fromId, toId } };
-  if (!text.trim() && typeIds.length === 0) {
+  const prev = await db.crossEntry.findUnique({ where, include: { types: true } });
+  const removing = !text.trim() && typeIds.length === 0;
+  if (removing) {
     await db.crossEntry.deleteMany({ where: { monthKey, fromId, toId } });
   } else {
     await db.$transaction(async (tx) => {
@@ -215,6 +242,19 @@ export async function saveCrossEntry(input: {
       if (typeIds.length) await tx.crossEntryType.createMany({ data: typeIds.map((typeId) => ({ entryId: entry.id, typeId })) });
     });
   }
+  // only once `to` can see it: they are in the cross-sect tables themself
+  if ((await crossMonth(monthKey)).active.has(toId))
+    await noteChange({
+      kind: "CROSS",
+      monthKey,
+      sectId: null,
+      fromId,
+      toId,
+      recipientId: to.ownerId,
+      writerId: from.ownerId,
+      before: prev ? { text: prev.text, typeIds: prev.types.map((t) => t.typeId) } : null,
+      after: removing ? null : { text, typeIds },
+    });
   revalidatePath("/", "layout");
   return { ok: true };
 }

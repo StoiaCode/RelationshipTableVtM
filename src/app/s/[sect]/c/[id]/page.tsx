@@ -273,7 +273,7 @@ export default async function CharacterPage({
             const e = entries[`${o.id}|${ch.id}`];
             if (!e) return null;
             return (
-              <div className="entry" key={o.id}>
+              <div className="entry" key={o.id} id={`from-${o.id}`}>
                 <div className="who">
                   <Link prefetch={false} href={`${base}/c/${o.id}?m=${monthKey}`}>
                     <CharacterName c={o} scale={0.8} maxPx={26} />
@@ -300,7 +300,7 @@ export default async function CharacterPage({
               {crossIn.map((r) => {
                 const o = x!.byId.get(r.fromId)!;
                 return (
-                  <div className="entry" key={o.id}>
+                  <div className="entry" key={o.id} id={`xfrom-${o.id}`}>
                     <div className="who stack">
                       <CharacterName c={o} scale={0.8} maxPx={26} />
                       <div className="small muted">{sectLabel(o, sectName)}</div>
