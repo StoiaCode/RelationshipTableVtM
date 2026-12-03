@@ -58,11 +58,14 @@ export async function unreadCount(userId: string) {
   return db.notice.count({ where: { userId, readAt: null } });
 }
 
-/** Marks a user's notices read and forgets the ones older than KEEP_DAYS. */
-export async function markAllRead(userId: string) {
+/**
+ * Marks the notices the user was shown read (only as they were then: one changed again since stays
+ * unread) and forgets the ones older than KEEP_DAYS.
+ */
+export async function markRead(userId: string, ids: string[], shownAt: Date) {
   const cutoff = new Date(Date.now() - KEEP_DAYS * 24 * 3600 * 1000);
   await db.$transaction([
     db.notice.deleteMany({ where: { userId, updatedAt: { lt: cutoff } } }),
-    db.notice.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } }),
+    db.notice.updateMany({ where: { userId, id: { in: ids }, readAt: null, updatedAt: { lte: shownAt } }, data: { readAt: new Date() } }),
   ]);
 }

@@ -7,7 +7,7 @@ import { requireAdmin, requireAnyAdmin, requireUser, type CurrentUser } from "@/
 import { canEditCharacter, canManageCharacter, isAdminOfCharacter, isCurrentIn, isSectAdmin } from "@/lib/perms";
 import { currentMonthKey, ensureMonth, isCurrentMonth, MONTH_KEY_RE } from "@/lib/months";
 import { crossMonth, shareSect } from "@/lib/cross";
-import { markAllRead, noteChange } from "@/lib/notices";
+import { markRead, noteChange } from "@/lib/notices";
 import { exclusionConflict, slugify } from "@/lib/sects";
 import { cleanFontName } from "@/lib/fonts";
 import { contrastText, normalizeHex } from "@/lib/colors";
@@ -156,9 +156,12 @@ export async function saveFactionEntry(input: {
 
 // ---------- updates ----------
 
-export async function markNoticesRead(): Promise<Result> {
+/** The notices the Updates page showed (ids, and when it loaded them) are read now. */
+export async function markNoticesRead(ids: string[], shownAt: string): Promise<Result> {
   const user = await requireUser();
-  await markAllRead(user.id);
+  const at = new Date(shownAt);
+  if (!Array.isArray(ids) || Number.isNaN(at.getTime())) return { ok: false, error: "Bad request" };
+  await markRead(user.id, ids.map(String).slice(0, 500), at);
   return { ok: true };
 }
 

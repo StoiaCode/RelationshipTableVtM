@@ -11,6 +11,7 @@ import { LocalTime, MarkRead } from "@/components/Updates";
 /** What other characters added, changed or removed about the user's characters, newest first. */
 export default async function UpdatesPage() {
   const user = await requireUser();
+  const shownAt = new Date().toISOString(); // before loading: anything changed after this stays unread
   const [notices, types, sects] = await Promise.all([
     db.notice.findMany({
       // only characters that are still theirs
@@ -24,14 +25,14 @@ export default async function UpdatesPage() {
   ]);
   const typeById = new Map(types.map((t) => [t.id, t]));
   const slugOf = new Map(sects.map((s) => [s.id, s.slug]));
-  const unread = notices.filter((n) => !n.readAt).length;
+  const unreadIds = notices.filter((n) => !n.readAt).map((n) => n.id);
   const thisMonth = currentMonthKey();
   const lite = (text: string | null, typeIds: string[]): EntryLite | undefined =>
     text === null ? undefined : { text, typeIds, legacyColor: null };
 
   return (
     <main>
-      <MarkRead unread={unread} />
+      <MarkRead ids={unreadIds} shownAt={shownAt} />
       <h1>Updates</h1>
       <p className="muted small">
         When another player&apos;s character adds, changes or removes their entry about one of your characters, it shows up here: in
