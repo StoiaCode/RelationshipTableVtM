@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FONT_CHOICES, FONT_GROUPS, SYSTEM_FONTS, cleanFontName, googleFontsHref } from "@/lib/fonts";
+import { FONT_CHOICES, FONT_GROUPS, SYSTEM_FONTS, cleanFontName, googleFontsHrefs } from "@/lib/fonts";
 
 const fontStack = (f: string) => `'${f}', ${SYSTEM_FONTS.includes(f) ? "sans-serif" : "cursive"}`;
 
@@ -34,7 +34,7 @@ export function FontPicker({
   }, [group, q]);
 
   // only the letters of the preview, so dozens of fonts stay a small download
-  const href = open ? googleFontsHref(shown, text) : null;
+  const hrefs = open ? googleFontsHrefs(shown, text) : [];
 
   useEffect(() => {
     if (!open) return;
@@ -52,7 +52,9 @@ export function FontPicker({
   return (
     <div className="font-picker">
       <input type="hidden" name={name} value={value ?? ""} />
-      {href && <link rel="stylesheet" href={href} />}
+      {hrefs.map((h) => (
+        <link key={h} rel="stylesheet" href={h} />
+      ))}
       <button type="button" className="font-current" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <span className="muted small">Font</span>
         <span style={value ? { fontFamily: fontStack(value) } : undefined}>{value ?? "Default"}</span>

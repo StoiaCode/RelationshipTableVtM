@@ -5,7 +5,7 @@ import { CharacterName, type NameStyle } from "./CharacterName";
 import { FontPicker } from "./FontPicker";
 import { ActionForm } from "./ActionForm";
 import type { ActionResult } from "@/lib/result";
-import { googleFontsHref } from "@/lib/fonts";
+import { googleFontsHrefs } from "@/lib/fonts";
 
 /**
  * Name + font + colours with a live preview. Posts to the given server action.
@@ -35,11 +35,13 @@ export function StyleEditor({
     nameBg: initial?.nameBg ?? null,
   });
   const set = <K extends keyof NameStyle>(k: K, v: NameStyle[K]) => setS((p) => ({ ...p, [k]: v }));
-  const previewHref = googleFontsHref([s.nameFont]);
+  const previewHrefs = googleFontsHrefs([s.nameFont]);
 
   return (
     <ActionForm action={action} className="stack">
-      {previewHref && <link rel="stylesheet" href={previewHref} />}
+      {previewHrefs.map((h) => (
+        <link key={h} rel="stylesheet" href={h} />
+      ))}
       {id && <input type="hidden" name="id" value={id} />}
       <div className="card" style={{ textAlign: "center", padding: "1.25rem" }}>
         <CharacterName c={{ ...s, name: s.name || "Character name" }} />

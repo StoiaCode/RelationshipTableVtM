@@ -2,7 +2,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { appUrl, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { googleFontsHref, SCRIPT_FALLBACK_FONTS } from "@/lib/fonts";
+import { googleFontsHrefs, SCRIPT_FALLBACK_FONTS } from "@/lib/fonts";
 import { Toaster } from "@/components/Toaster";
 
 const TITLE = "Kindred of Philadelphia";
@@ -29,13 +29,13 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-  // One stylesheet request covering every font a character name uses, plus the UI heading font.
+  // Every font a character name uses, plus the UI heading font. Known fonts come in one request.
   const fonts = user
     ? (await db.character.findMany({ where: { nameFont: { not: null } }, distinct: ["nameFont"], select: { nameFont: true } })).map(
         (c) => c.nameFont,
       )
     : [];
-  const href = googleFontsHref(["Cinzel", ...SCRIPT_FALLBACK_FONTS, ...fonts]);
+  const hrefs = googleFontsHrefs(["Cinzel", ...SCRIPT_FALLBACK_FONTS, ...fonts]);
 
   return (
     // suppressHydrationWarning: browser extensions (Dark Reader etc.) add attributes to <html> before React loads.
@@ -45,7 +45,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <meta name="darkreader-lock" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {href && <link rel="stylesheet" href={href} />}
+        {hrefs.map((h) => (
+          <link key={h} rel="stylesheet" href={h} />
+        ))}
       </head>
       <body>
         {children}

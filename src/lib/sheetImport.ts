@@ -13,6 +13,7 @@
 import ExcelJS from "exceljs";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { contrastText } from "./colors";
+import { cleanFontName } from "./fonts";
 import { ensureDefaults } from "./defaults";
 import { currentMonthKey, ensureMonth } from "./months";
 
@@ -75,7 +76,7 @@ function nameStyle(cell: ExcelJS.Cell): NameStyle {
   if (nameBg && !nameColor) nameColor = contrastText(nameBg);
   if (nameColor && !nameBg && contrastText(nameColor) === "#ffffff") nameBg = "#ffffff";
   return {
-    nameFont: fontName && /^[A-Za-z0-9 ]{1,60}$/.test(fontName) ? fontName : null,
+    nameFont: cleanFontName(fontName),
     nameSize: font.size ? Math.min(48, Math.max(10, Math.round(font.size))) : 18,
     nameBold: !!font.bold,
     nameItalic: !!font.italic,
