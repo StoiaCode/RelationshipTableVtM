@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { ensureDefaults } from "./defaults";
+import { awardTitles } from "./titles";
 
 export const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -33,6 +34,15 @@ export function isCurrentMonth(key: string) {
  * table (frozen), so the old sect doesn't notice they left.
  */
 export async function ensureMonth(db: PrismaClient, key: string): Promise<void> {
+  await createMonth(db, key);
+  // the first request of a new month also hands out the last month's titles
+  if (key === currentMonthKey()) {
+    // titles are a bonus: if awarding fails, the site keeps working and the next request tries again
+    await awardTitles(db, key).catch((e) => console.error("awarding titles failed", e));
+  }
+}
+
+async function createMonth(db: PrismaClient, key: string): Promise<void> {
   if (await db.month.findUnique({ where: { key } })) return;
   await ensureDefaults(db);
 

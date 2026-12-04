@@ -90,6 +90,7 @@ model Character {
   noticesTo      Notice[]         @relation("NoticeTo")
   queriesFrom    EntryQuery[]     @relation("QueryFrom")
   queriesTo      EntryQuery[]     @relation("QueryTo")
+  titles         Title[]
 }
 
 /// Whether a relation type counts as a positive or negative feeling on the Stats page.
@@ -136,6 +137,7 @@ model Faction {
   exclusionsB    SectExclusion[]  @relation("ExclusionB")
   queries        EntryQuery[]
   notices        Notice[]
+  titles         Title[]
 }
 
 /// Every sect a character has ever been in. A character who leaves stays on the old sect's list
@@ -179,6 +181,9 @@ model Month {
   factionEntries FactionEntry[]
   queries        EntryQuery[]
   crossEntries   CrossEntry[]
+  titles         Title[]
+  // set once the month's titles have been awarded (or the month was skipped)
+  titlesAt       DateTime?
 }
 
 model Participation {
@@ -287,34 +292,39 @@ enum NoticeKind {
   CROSS
   // the player of `to` asks `from`'s player about their entry (see EntryQuery)
   QUERY
+  // `to` won a title (from == to)
+  TITLE
 }
 
 /// "Someone's character added, changed or removed their entry about your character", for the Updates tab.
 /// Saves in a row by the same character on the same entry update one unread notice, which keeps the first
 /// `before`. A null text means there was no entry (before) or it was removed (after).
 model Notice {
-  id            String     @id @default(cuid())
+  id            String      @id @default(cuid())
   userId        String
-  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   kind          NoticeKind
   monthKey      String
   // the sect table, for SECT notices
   sectId        String?
-  sect          Faction?   @relation(fields: [sectId], references: [id], onDelete: Cascade)
+  sect          Faction?    @relation(fields: [sectId], references: [id], onDelete: Cascade)
   fromId        String
-  from          Character  @relation("NoticeFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  from          Character   @relation("NoticeFrom", fields: [fromId], references: [id], onDelete: Cascade)
   toId          String
-  to            Character  @relation("NoticeTo", fields: [toId], references: [id], onDelete: Cascade)
+  to            Character   @relation("NoticeTo", fields: [toId], references: [id], onDelete: Cascade)
   beforeText    String?
   beforeTypeIds String[]
   afterText     String?
   afterTypeIds  String[]
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
   readAt        DateTime?
   // QUERY notices: the question (withdrawing it removes the notice)
   queryId       String?
   query         EntryQuery? @relation(fields: [queryId], references: [id], onDelete: Cascade)
+  // TITLE notices: the title won
+  titleId       String?
+  title         Title?      @relation(fields: [titleId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
 }
@@ -356,4 +366,40 @@ model EntryQuery {
   notices  Notice[]
 
   @@unique([monthKey, scope, fromId, toId])
+}
+
+/**
+ * What a monthly title is called. `rule` is "loved", "hated", "loving", "hater" (by tone, as on the Stats page),
+ * "got:<typeId>" (given that relation type most often) or "gave:<typeId>" (gave it most often). `scope` is
+ * "default" or a sect's id; a sect's rule overrides the default, and an empty title switches it off there.
+ */
+model TitleRule {
+  scope String
+  rule  String
+  title String
+
+  @@id([scope, rule])
+}
+
+/// A title a character won in a sect's table at the end of a month. The name is kept as it was then.
+model Title {
+  id          String    @id @default(cuid())
+  monthKey    String
+  month       Month     @relation(fields: [monthKey], references: [key], onDelete: Cascade)
+  sectId      String
+  sect        Faction   @relation(fields: [sectId], references: [id], onDelete: Cascade)
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  rule        String
+  title       String
+  count       Int
+  // shared with one other character (a tie of three or more awards nobody)
+  shared      Boolean   @default(false)
+  // the owner (or an admin) took it off the character page and the Updates page
+  hidden      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  notices     Notice[]
+
+  @@unique([monthKey, sectId, rule, characterId])
+  @@index([characterId])
 }

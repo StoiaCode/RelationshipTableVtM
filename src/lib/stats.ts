@@ -279,3 +279,50 @@ export function crossSectPairs(
   }
   return out;
 }
+
+/**
+ * Counts behind the monthly titles, counted like sectStats: by rule ("loved", "hated", "loving", "hater",
+ * "got:<typeId>", "gave:<typeId>"), how often each character got or gave it.
+ */
+export function titleCounts(
+  entries: Record<string, EntryLite>,
+  types: ToneType[],
+  playing: Set<string>,
+): Map<string, Map<string, number>> {
+  const typeById = new Map(types.map((t) => [t.id, t]));
+  const out = new Map<string, Map<string, number>>();
+  const add = (rule: string, id: string) => {
+    if (!out.has(rule)) out.set(rule, new Map());
+    bump(out.get(rule)!, id);
+  };
+  for (const { from, to, typeIds, pos, neg } of countedCells(entries, typeById, playing)) {
+    if (pos) {
+      add("loved", to);
+      add("loving", from);
+    }
+    if (neg) {
+      add("hated", to);
+      add("hater", from);
+    }
+    for (const id of typeIds) {
+      add(`got:${id}`, to);
+      add(`gave:${id}`, from);
+    }
+  }
+  return out;
+}
+
+/** Fewest times a character must get or give something to win a title. */
+export const TITLE_MINIMUM = 3;
+
+/**
+ * Who wins a title: the highest count, if it is at least TITLE_MINIMUM. Two characters on the same
+ * count share it; three or more on the same count win nothing.
+ */
+export function titleWinners(counts: Map<string, number> | undefined): { ids: string[]; count: number } | null {
+  if (!counts) return null;
+  const top = Math.max(0, ...counts.values());
+  if (top < TITLE_MINIMUM) return null;
+  const ids = [...counts].filter(([, n]) => n === top).map(([id]) => id);
+  return ids.length <= 2 ? { ids: ids.sort(), count: top } : null;
+}

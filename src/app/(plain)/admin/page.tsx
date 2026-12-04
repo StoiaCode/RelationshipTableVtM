@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { CharacterName } from "@/components/CharacterName";
 import { ImportPanel } from "@/components/ImportPanel";
 import { RelationTypesEditor } from "@/components/RelationTypesEditor";
+import { TitleRulesEditor } from "@/components/TitleRulesEditor";
 import { CollapsibleSect, SearchScope } from "@/components/ListSearch";
 import { searchText } from "@/lib/search";
 import { ActionForm } from "@/components/ActionForm";
@@ -35,13 +36,14 @@ export default async function AdminPage() {
   const me = await requireAnyAdmin();
   const current = currentMonthKey();
   await ensureMonth(db, current);
-  const [userRows, chars, types, sects, exclusions, sectAdmins] = await Promise.all([
+  const [userRows, chars, types, sects, exclusions, sectAdmins, titleRules] = await Promise.all([
     db.user.findMany(),
     loadChars(),
     db.relationType.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     db.faction.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
     db.sectExclusion.findMany(),
     db.sectAdmin.findMany(),
+    db.titleRule.findMany(),
   ]);
   const mySects = me.isAdmin ? sects : sects.filter((s) => me.adminSectIds.includes(s.id));
   const months = (await listMonthKeys()).map((key) => ({ key, label: monthLabel(key) }));
@@ -268,6 +270,21 @@ export default async function AdminPage() {
           Add to this month
         </button>
       </ActionForm>
+
+      <h2>Monthly titles</h2>
+      <p className="small muted">
+        When a month ends, its titles go to the characters with the highest counts, and show on their character pages as &ldquo;Most
+        Hated of December &rsquo;26&rdquo;. Changes here count from the next month change on; titles already given keep their name.
+      </p>
+      <details className="card">
+        <summary>Title names</summary>
+        <TitleRulesEditor
+          canEditDefaults={me.isAdmin}
+          sects={mySects.map((s) => ({ id: s.id, name: s.name }))}
+          types={types.map((t) => ({ id: t.id, name: t.name, archived: t.archived }))}
+          rules={titleRules}
+        />
+      </details>
 
       {me.isAdmin && (
         <>

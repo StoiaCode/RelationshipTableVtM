@@ -1,5 +1,6 @@
 import type { PrismaClient, Tone } from "@prisma/client";
 import { contrastText } from "./colors";
+import { DEFAULT_SCOPE, DEFAULT_TITLES, DEFAULT_TYPE_TITLES } from "./titleRules";
 
 // Taken from the "Quick Reference" sheet of the original spreadsheet.
 export const DEFAULT_RELATION_TYPES: { name: string; color: string; tone?: Tone }[] = [
@@ -44,6 +45,19 @@ export async function ensureDefaults(db: PrismaClient) {
         tone: t.tone ?? "NEUTRAL",
         sortOrder: i,
       })),
+      skipDuplicates: true,
+    });
+    // a fresh site also gets the default titles
+    const typeId = new Map((await db.relationType.findMany({ select: { id: true, name: true } })).map((t) => [t.name, t.id]));
+    await db.titleRule.createMany({
+      data: [
+        ...Object.entries(DEFAULT_TITLES).map(([rule, title]) => ({ scope: DEFAULT_SCOPE, rule, title })),
+        ...DEFAULT_TYPE_TITLES.filter((t) => typeId.has(t.type)).map((t) => ({
+          scope: DEFAULT_SCOPE,
+          rule: `${t.dir}:${typeId.get(t.type)}`,
+          title: t.title,
+        })),
+      ],
       skipDuplicates: true,
     });
   }

@@ -13,6 +13,7 @@ import { exclusionConflict, slugify } from "@/lib/sects";
 import { cleanFontName } from "@/lib/fonts";
 import { contrastText, normalizeHex } from "@/lib/colors";
 import { done, failed, type ActionResult } from "@/lib/result";
+import { DEFAULT_SCOPE, MAX_TITLE_LENGTH, TONE_RULES } from "@/lib/titleRules";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -737,7 +738,11 @@ export async function adminDeleteRelationType(form: FormData): Promise<ActionRes
     (await db.crossEntryType.count({ where: { typeId: id } }));
   // Used types are archived so old months keep their colours.
   if (used) await db.relationType.update({ where: { id }, data: { archived: true } });
-  else await db.relationType.delete({ where: { id } });
+  else
+    await db.$transaction([
+      db.titleRule.deleteMany({ where: { rule: { in: [`got:${id}`, `gave:${id}`] } } }),
+      db.relationType.delete({ where: { id } }),
+    ]);
   revalidatePath("/", "layout");
   return done(used ? `${t.name} is in use, so it was archived` : `Deleted ${t.name}`);
 }
@@ -809,4 +814,46 @@ export async function adminSetUserAdmin(form: FormData): Promise<ActionResult> {
   ]);
   revalidatePath("/", "layout");
   return done(`Saved ${target.displayName}'s admin rights`);
+}
+
+/**
+ * Saves the title names from the Admin page. Fields are "t|<scope>|<rule>". In the default column an
+ * empty field switches the title off; in a sect's column an empty field uses the default and "-"
+ * switches it off for that sect. Only scopes the user administers are touched.
+ */
+export async function adminSaveTitles(form: FormData): Promise<ActionResult> {
+  const me = await requireAnyAdmin();
+  const types = await db.relationType.findMany({ select: { id: true } });
+  const rules = new Set<string>([...TONE_RULES.map((r) => r.rule), ...types.flatMap((t) => [`got:${t.id}`, `gave:${t.id}`])]);
+  const sectIds = new Set((await db.faction.findMany({ select: { id: true } })).map((f) => f.id));
+  const ops: Prisma.PrismaPromise<unknown>[] = [];
+  for (const [key, raw] of form.entries()) {
+    const [tag, scope, rule] = key.split("|");
+    if (tag !== "t" || !rules.has(rule) || typeof raw !== "string") continue;
+    if (scope === DEFAULT_SCOPE ? !me.isAdmin : !sectIds.has(scope) || !isSectAdmin(me, scope)) continue;
+    const value = raw.trim().replace(/\s+/g, " ").slice(0, MAX_TITLE_LENGTH);
+    const where = { scope_rule: { scope, rule } };
+    if (!value) ops.push(db.titleRule.deleteMany({ where: { scope, rule } }));
+    else {
+      const title = scope !== DEFAULT_SCOPE && value === "-" ? "" : value;
+      ops.push(db.titleRule.upsert({ where, create: { scope, rule, title }, update: { title } }));
+    }
+  }
+  await db.$transaction(ops);
+  revalidatePath("/admin");
+  return done("Titles saved");
+}
+
+/** The owner of a character (or an admin) takes one of its titles off its page, or puts it back. */
+export async function setTitleHidden(titleId: string, hidden: boolean): Promise<Result> {
+  const user = await requireUser();
+  const t = await db.title.findUnique({
+    where: { id: String(titleId) },
+    include: { character: { select: { ownerId: true, sectId: true, secondSectId: true } } },
+  });
+  if (!t) return { ok: false, error: "That title is gone" };
+  if (!canManageCharacter(user, t.character) && !isSectAdmin(user, t.sectId)) return { ok: false, error: "Not your character" };
+  await db.title.update({ where: { id: t.id }, data: { hidden: !!hidden } });
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

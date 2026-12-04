@@ -44,6 +44,11 @@ think of everyone else, and every month is kept as its own snapshot.
   Only they see it, on their Updates tab and next to the entry, with your character's name (not yours). It is answered
   when they change the entry or click *Fine as it is*, and closes with the month. Characters nobody plays yet can't be
   asked.
+- **Monthly titles:** when a month ends, each sect's table hands out titles such as "Biggest Bully of December '26":
+  most positive or negative feelings got or given, or a relation type got or given most often. A title needs a
+  count of at least 3; two characters on the same count share it, three or more get nothing. Cross-sect opinions
+  don't count. Admins of everything set the default names on the Admin page, sect admins can rename or switch them
+  off for their sect. Titles show on the character page (the owner can hide each one) and on the Updates tab.
 
 Stack: Next.js 15, PostgreSQL 17 and Prisma, all in Docker Compose.
 

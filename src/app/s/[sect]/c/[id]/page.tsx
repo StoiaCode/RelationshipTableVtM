@@ -22,6 +22,7 @@ import { CrossOptInToggle, CrossRevealButton } from "@/components/CrossToggles";
 import { AskAboutEntry, QuestionNote } from "@/components/EntryQuestion";
 import { CROSS_SCOPE, queriesOf, queryState } from "@/lib/queries";
 import type { EntryLite, RelType } from "@/lib/data";
+import { TitleList } from "@/components/Titles";
 
 export default async function CharacterPage({
   params,
@@ -50,13 +51,20 @@ export default async function CharacterPage({
   // only characters on this sect's list exist here
   if (!ch || ch.memberships.length === 0) notFound();
 
-  const [months, participants, entries, fEntries, types, sects] = await Promise.all([
+  const manageTitles = canManageCharacter(user, ch) || isSectAdmin(user, sect.id);
+  const [months, participants, entries, fEntries, types, sects, titles] = await Promise.all([
     listMonthKeys(),
     getParticipants(monthKey, sect.id),
     getEntries(monthKey, sect.id),
     getFactionEntries(monthKey, sect.id),
     getRelationTypes(),
     allSects(),
+    // titles won in this sect only: others could give away where else the character is
+    db.title.findMany({
+      where: { characterId: ch.id, sectId: sect.id, ...(manageTitles ? {} : { hidden: false }) },
+      orderBy: [{ monthKey: "desc" }, { title: "asc" }],
+      select: { id: true, title: true, monthKey: true, count: true, shared: true, hidden: true },
+    }),
   ]);
   const typeById = new Map(types.map((t) => [t.id, t]));
   const playing = participants.some((p) => p.id === ch.id);
@@ -189,6 +197,7 @@ export default async function CharacterPage({
         {ch.status !== "ACTIVE" && ` · ${ch.status === "DEAD" ? "Deceased" : "Retired"}`}
         {isOwner && " · this is your character"}
       </p>
+      <TitleList titles={titles} manage={manageTitles} />
       {left && isSectAdmin(user, sect.id) && (
         <p className="notice small">
           Admin note: {ch.name} has left for {leftFor || "no sect"}. Players of {sect.name} still see them here as before; their own

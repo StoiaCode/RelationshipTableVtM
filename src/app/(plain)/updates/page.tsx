@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { currentMonthKey, monthLabel } from "@/lib/months";
+import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
 import { getRelationTypes, nameSelect, type EntryLite } from "@/lib/data";
 import { visibleSects } from "@/lib/sects";
 import { CharacterName } from "@/components/CharacterName";
@@ -9,10 +9,14 @@ import { EntryView } from "@/components/EntryView";
 import { LocalTime, MarkRead } from "@/components/Updates";
 import { QuestionNote } from "@/components/EntryQuestion";
 import { QUERY_REASONS } from "@/lib/queryReasons";
+import { titleLine } from "@/lib/titleRules";
 
 /** What other characters added, changed or removed about the user's characters, newest first. */
 export default async function UpdatesPage() {
   const user = await requireUser();
+  // a new month hands out last month's titles on its first request, which may be this one
+  const thisMonth = currentMonthKey();
+  await ensureMonth(db, thisMonth);
   const shownAt = new Date().toISOString(); // before loading: anything changed after this stays unread
   const [notices, types, sects] = await Promise.all([
     db.notice.findMany({
@@ -22,6 +26,7 @@ export default async function UpdatesPage() {
         OR: [
           { kind: { in: ["SECT", "CROSS"] }, to: { ownerId: user.id } },
           { kind: "QUERY", from: { ownerId: user.id } },
+          { kind: "TITLE", to: { ownerId: user.id } },
         ],
       },
       orderBy: { updatedAt: "desc" },
@@ -31,6 +36,7 @@ export default async function UpdatesPage() {
         to: { select: nameSelect },
         sect: { select: { name: true, slug: true } },
         query: { select: { id: true, reason: true, closedAt: true, closedAs: true } },
+        title: { select: { title: true, monthKey: true, count: true, shared: true, hidden: true } },
       },
     }),
     getRelationTypes(),
@@ -39,7 +45,18 @@ export default async function UpdatesPage() {
   const typeById = new Map(types.map((t) => [t.id, t]));
   const slugOf = new Map(sects.map((s) => [s.id, s.slug]));
   const unreadIds = notices.filter((n) => !n.readAt).map((n) => n.id);
-  const thisMonth = currentMonthKey();
+  // last month's titles in the sects this player can see, for everyone
+  const lastMonth = await db.month.findFirst({ where: { key: { lt: thisMonth } }, orderBy: { key: "desc" }, select: { key: true } });
+  const awarded = lastMonth
+    ? await db.title.findMany({
+        where: { monthKey: lastMonth.key, sectId: { in: sects.map((s) => s.id) }, hidden: false },
+        orderBy: [{ title: "asc" }, { characterId: "asc" }],
+        include: { character: { select: nameSelect } },
+      })
+    : [];
+  const awardedBySect = sects
+    .map((s) => ({ sect: s, titles: awarded.filter((t) => t.sectId === s.id) }))
+    .filter((g) => g.titles.length > 0);
   const lite = (text: string | null, typeIds: string[]): EntryLite | undefined =>
     text === null ? undefined : { text, typeIds, legacyColor: null };
 
@@ -50,11 +67,64 @@ export default async function UpdatesPage() {
       <p className="muted small">
         When another player&apos;s character adds, changes or removes their entry about one of your characters, it shows up here: in
         the sect tables, and in the cross-sect tables once your character is in them. Several saves in a row count as one change.
-        When another player asks &ldquo;What?&rdquo; about one of your entries, that shows up here too. Kept for 60 days.
+        When another player asks &ldquo;What?&rdquo; about one of your entries, or one of your characters wins a title at the end
+        of a month, that shows up here too. Kept for 60 days.
       </p>
+      {awardedBySect.length > 0 && lastMonth && (
+        <section className="card stack" style={{ marginBottom: "1rem" }}>
+          <h2 style={{ margin: 0 }}>Titles of {monthLabel(lastMonth.key)}</h2>
+          {awardedBySect.map(({ sect, titles }) => (
+            <div key={sect.id}>
+              {awardedBySect.length > 1 && <h3 style={{ margin: ".25rem 0" }}>{sect.name}</h3>}
+              <ul className="title-winners">
+                {titles.map((t) => (
+                  <li key={t.id}>
+                    <span className="title-name">{t.title}</span>
+                    <Link prefetch={false} href={`/s/${sect.slug}/c/${t.characterId}?m=${t.monthKey}`}>
+                      <CharacterName c={t.character} scale={0.75} maxPx={22} />
+                    </Link>
+                    <span className="small muted">{t.count} times</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
       {notices.length === 0 && <p className="muted">Nothing yet.</p>}
       <div className="stack">
         {notices.map((n) => {
+          if (n.kind === "TITLE") {
+            const slug = n.sectId && slugOf.get(n.sectId);
+            const t = n.title;
+            return (
+              <article key={n.id} className={`card notice-item${n.readAt ? "" : " unread"}`}>
+                <header className="row">
+                  {!n.readAt && <span className="new-tag">new</span>}
+                  <CharacterName c={n.to} scale={0.75} maxPx={22} />
+                  <span className="muted">won a title:</span>
+                  <strong className="title-name">{t ? titleLine(t.title, t.monthKey) : "a title"}</strong>
+                  <span className="spacer" />
+                  <span className="small muted">
+                    {n.sect?.name} · <LocalTime iso={n.updatedAt.toISOString()} />
+                  </span>
+                  {slug && (
+                    <Link prefetch={false} className="btn small-btn" href={`/s/${slug}/c/${n.toId}`}>
+                      Open
+                    </Link>
+                  )}
+                </header>
+                {t && (
+                  <p className="small muted" style={{ margin: ".5rem 0 0" }}>
+                    {t.count} times{t.shared && ", shared with one other character"}.{" "}
+                    {t.hidden
+                      ? "You hid it from other players."
+                      : "It shows on the character page; you can hide it there."}
+                  </p>
+                )}
+              </article>
+            );
+          }
           if (n.kind === "QUERY") {
             // the writer's own character page, at the entry, to change it
             const slug =
