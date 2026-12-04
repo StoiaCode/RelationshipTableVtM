@@ -39,7 +39,7 @@ export function rank(counts: Map<string, number>, limit = 3): Ranked {
   return out;
 }
 
-function toneOf(e: EntryLite, typeById: Map<string, ToneType>) {
+export function toneOf(e: Pick<EntryLite, "typeIds">, typeById: Map<string, ToneType>) {
   let pos = false;
   let neg = false;
   for (const id of e.typeIds) {
@@ -236,4 +236,46 @@ export function sectViewStats(
     return max > 0 ? list.filter((r) => pick(r) === max).map((r) => r.id) : [];
   };
   return { rows: list, friendliest: top((r) => r.positive), mostHated: top((r) => r.negative) };
+}
+
+/** How many of the possible cells (everyone playing about everyone else) hold anything, text or type. */
+export function filledCells(entries: Record<string, EntryLite>, playing: Set<string>): { filled: number; possible: number } {
+  let filled = 0;
+  for (const key of Object.keys(entries)) {
+    const [from, to] = key.split("|");
+    if (from !== to && playing.has(from) && playing.has(to)) filled++;
+  }
+  return { filled, possible: playing.size * (playing.size - 1) };
+}
+
+export type CrossPair = { opinions: number; positive: number; negative: number; neutral: number; hidden: number };
+
+/**
+ * Cross-sect opinions counted by the writer's sect and the sect of the character they are about, keyed
+ * "fromSect|toSect". A ghoul or mortal around two sects counts for both. Tones as in the tables: only
+ * opinions with a relationship type have one, and one with a positive and a negative type counts as both.
+ */
+export function crossSectPairs(
+  rows: { fromId: string; toId: string; typeIds: string[]; revealed: boolean }[],
+  sectsOf: (characterId: string) => string[],
+  types: ToneType[],
+): Map<string, CrossPair> {
+  const typeById = new Map(types.map((t) => [t.id, t]));
+  const out = new Map<string, CrossPair>();
+  for (const r of rows) {
+    const typed = r.typeIds.some((id) => typeById.has(id));
+    const { pos, neg } = toneOf(r, typeById);
+    for (const fs of sectsOf(r.fromId))
+      for (const ts of sectsOf(r.toId)) {
+        const key = `${fs}|${ts}`;
+        const p = out.get(key) ?? { opinions: 0, positive: 0, negative: 0, neutral: 0, hidden: 0 };
+        p.opinions++;
+        if (!r.revealed) p.hidden++;
+        if (pos) p.positive++;
+        if (neg) p.negative++;
+        if (typed && !pos && !neg) p.neutral++;
+        out.set(key, p);
+      }
+  }
+  return out;
 }

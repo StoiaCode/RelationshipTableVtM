@@ -110,6 +110,12 @@ export default async function AdminPage() {
         {me.isAdmin
           ? "You administer everything: every sect, in every month."
           : `You administer ${mySects.map((s) => s.name).join(", ")}: every character there, in every month.`}
+        {me.isAdmin && (
+          <>
+            {" "}
+            <Link href="/admin/stats">All sects in numbers →</Link>
+          </>
+        )}
       </p>
 
       <h2>Import a sect&apos;s spreadsheet</h2>

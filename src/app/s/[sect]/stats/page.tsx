@@ -2,13 +2,11 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { monthLabel, resolveMonth } from "@/lib/months";
-import { getEntries, getFactionEntries, getParticipants, getRelationTypes, listMonthKeys, type CharLite } from "@/lib/data";
+import { getEntries, getFactionEntries, getParticipants, getRelationTypes, listMonthKeys } from "@/lib/data";
 import { allSects, requireSect } from "@/lib/sects";
 import { sectStats, sectViewStats, type Ranked } from "@/lib/stats";
-import { CharacterName } from "@/components/CharacterName";
 import { MonthPicker } from "@/components/MonthPicker";
-
-const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
+import { Bar, MoodBar, RankList, times } from "@/components/StatsParts";
 
 /** Numbers about one sect's relations table and its sect views, for one month. */
 export default async function StatsPage({
@@ -40,24 +38,7 @@ export default async function StatsPage({
   const viewsCounted = views.rows.some((r) => r.positive + r.negative + r.neutral > 0);
   const maxView = Math.max(1, ...views.rows.map((r) => Math.max(r.positive, r.negative)));
 
-  const list = (ranked: Ranked, unit: (n: number) => string) =>
-    ranked.length === 0 ? (
-      <p className="muted small">Nobody yet.</p>
-    ) : (
-      <ol className="rank">
-        {ranked.map((r) => {
-          const c = charById.get(r.id);
-          return (
-            <li key={r.id}>
-              <span className="rank-no">{r.rank}</span>
-              {c ? <Who c={c} base={base} /> : <span className="muted">?</span>}
-              <span className="rank-count">{unit(r.count)}</span>
-            </li>
-          );
-        })}
-      </ol>
-    );
-  const times = (n: number) => (n === 1 ? "1 character" : `${n} characters`);
+  const list = (ranked: Ranked, unit: (n: number) => string) => <RankList ranked={ranked} charById={charById} base={base} unit={unit} />;
 
   return (
     <main>
@@ -66,6 +47,14 @@ export default async function StatsPage({
           {sect.name} in numbers — {monthLabel(monthKey)}
         </h1>
         <MonthPicker months={months} value={monthKey} labels={labels} />
+        {user.isAdmin && (
+          <>
+            <span className="spacer" />
+            <Link href={`/admin/stats?m=${monthKey}`} className="small">
+              All sects compared →
+            </Link>
+          </>
+        )}
       </div>
 
       <h2>The mood</h2>
@@ -73,23 +62,7 @@ export default async function StatsPage({
         <p className="muted">No relations with a colour in this table this month.</p>
       ) : (
         <div className="card stack">
-          <div className="mood-bar" role="img" aria-label={`${mood.positive} positive, ${mood.neutral} neutral, ${mood.negative} negative`}>
-            {mood.positive > 0 && <span className="pos" style={{ flexGrow: mood.positive }} />}
-            {mood.neutral > 0 && <span className="neu" style={{ flexGrow: mood.neutral }} />}
-            {mood.negative > 0 && <span className="neg" style={{ flexGrow: mood.negative }} />}
-          </div>
-          <div className="row small">
-            <span>
-              <span className="swatch pos" /> {mood.positive} positive ({pct(mood.positive, mood.total)} %)
-            </span>
-            <span>
-              <span className="swatch neu" /> {mood.neutral} only neutral ({pct(mood.neutral, mood.total)} %)
-            </span>
-            <span>
-              <span className="swatch neg" /> {mood.negative} negative ({pct(mood.negative, mood.total)} %)
-            </span>
-            <span className="muted">out of {mood.total} relations</span>
-          </div>
+          <MoodBar mood={mood} />
         </div>
       )}
 
@@ -188,22 +161,5 @@ export default async function StatsPage({
         text or only an old sheet colour, aren&apos;t counted.
       </p>
     </main>
-  );
-}
-
-function Who({ c, base }: { c: CharLite; base: string }) {
-  return (
-    <Link prefetch={false} href={`${base}/c/${c.id}`} className="rank-who">
-      <CharacterName c={c} scale={0.8} maxPx={20} />
-    </Link>
-  );
-}
-
-function Bar({ n, max, kind }: { n: number; max: number; kind: "pos" | "neg" }) {
-  return (
-    <span className="hbar">
-      {n > 0 && <span className={kind} style={{ width: `${(n / max) * 100}%` }} />}
-      <span className="hbar-n">{n}</span>
-    </span>
   );
 }

@@ -314,6 +314,18 @@ table.rel td.masked::after { content: ""; position: absolute; left: 18%; right: 
 .fold-notes > .fold-btn { color: var(--muted); font-size: .85rem; }
 .fold-notes > div { margin-top: .4rem; }
 .fold-notes > div > :last-child { margin-bottom: 0; }
+/* admin: all sects in numbers */
+.table-scroll { overflow-x: auto; }
+table.all-stats td, table.all-stats th { vertical-align: top; }
+table.all-stats.trend td { min-width: 120px; }
+table.all-stats.trend .mood-bar { height: .7rem; }
+table.all-stats .mood-bar { height: .9rem; margin-bottom: .2rem; }
+.pos-text { color: #7fca97; }
+.neg-text { color: #e0788a; }
+table.tone-matrix { width: auto; border-collapse: collapse; }
+table.tone-matrix th, table.tone-matrix td { padding: .45rem .7rem; border: 1px solid var(--border); text-align: center; white-space: nowrap; }
+table.tone-matrix tbody th { text-align: left; }
+table.tone-matrix td.self { outline: 1px dashed var(--muted); outline-offset: -4px; }
 .notice-item.unread { border-left: 3px solid var(--accent); }
 .new-tag { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent-2, var(--accent)); font-weight: 700; }
 .before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: .6rem; }

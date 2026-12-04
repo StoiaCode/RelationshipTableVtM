@@ -26,6 +26,9 @@ think of everyone else, and every month is kept as its own snapshot.
 - **Stats page** per sect and month: positive vs negative feelings in the table, most loved / most hated / most loving /
   biggest hater, who got each relationship type most often, and which sect the members like and hate most (from the
   sect views). Admins set each relationship type's tone (positive, neutral, negative) on the Admin page.
+- **All sects in numbers** (`/admin/stats`, admins of everything only): every sect's stats side by side, how the sects see
+  each other (from the sect views), cross-sect opinions by sect pair (hidden ones included), each sect's mood over the last
+  12 months, and each sect's full top lists.
 - **Cross-sect opinions** (opt-in per character): a character that takes part can write about characters of other
   sects that take part too, never about their own sect. They show up in the *Cross-sect* tables once they have written
   something themself. Each sect only sees the opinions by or about its own characters, and only the two players (and
