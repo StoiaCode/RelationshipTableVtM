@@ -46,6 +46,11 @@ think of everyone else, and every month is kept as its own snapshot.
   Only they see it, on their Updates tab and next to the entry, with your character's name (not yours). It is answered
   when they change the entry or click *Fine as it is*, and closes with the month. Characters nobody plays yet can't be
   asked.
+- **Duplicate characters** (Admin page, admins of everything): lists characters whose names match once case, accents and
+  look-alike letters are ignored, where one name is part of the other, or that are a typo or two apart. A merge moves
+  everything of one character to the other; where both have an entry in the same place, the one edited last stays,
+  and entries between the two are dropped. The admin picks the current sect; the other sects count as left. A
+  preview shows every collision first. Pairs marked *Not the same* aren't suggested again.
 - **Monthly titles:** when a month ends, each sect's table hands out titles such as "Biggest Bully of December '26":
   most positive or negative feelings got or given, or a relation type got or given most often. A title needs a
   count of at least 3; two characters on the same count share it, three or more get nothing. Cross-sect opinions

@@ -91,6 +91,8 @@ model Character {
   queriesFrom    EntryQuery[]     @relation("QueryFrom")
   queriesTo      EntryQuery[]     @relation("QueryTo")
   titles         Title[]
+  notDuplicateA  NotDuplicate[]   @relation("NotDuplicateA")
+  notDuplicateB  NotDuplicate[]   @relation("NotDuplicateB")
 }
 
 /// Whether a relation type counts as a positive or negative feeling on the Stats page.
@@ -410,4 +412,15 @@ model AllowedLogin {
   // who it is and why, for the admins
   note      String   @default("")
   createdAt DateTime @default(now())
+}
+
+/// Two characters an admin marked as "not the same" in the duplicate finder; aId < bId.
+model NotDuplicate {
+  aId       String
+  a         Character @relation("NotDuplicateA", fields: [aId], references: [id], onDelete: Cascade)
+  bId       String
+  b         Character @relation("NotDuplicateB", fields: [bId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@id([aId, bId])
 }

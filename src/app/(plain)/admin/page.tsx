@@ -118,7 +118,8 @@ export default async function AdminPage() {
         {me.isAdmin && (
           <>
             {" "}
-            <Link href="/admin/stats">All sects in numbers →</Link>
+            <Link href="/admin/stats">All sects in numbers →</Link>{" "}
+            · <Link href="/admin/duplicates">Duplicate characters →</Link>
           </>
         )}
       </p>

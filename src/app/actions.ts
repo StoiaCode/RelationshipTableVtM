@@ -14,6 +14,7 @@ import { cleanFontName } from "@/lib/fonts";
 import { contrastText, normalizeHex } from "@/lib/colors";
 import { done, failed, type ActionResult } from "@/lib/result";
 import { DEFAULT_SCOPE, MAX_TITLE_LENGTH, TONE_RULES } from "@/lib/titleRules";
+import { applyMerge, planMerge } from "@/lib/merge";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -882,4 +883,63 @@ export async function adminDisallowLogin(form: FormData): Promise<ActionResult> 
   ]);
   revalidatePath("/admin");
   return done("Removed and logged out");
+}
+
+/** "Not the same" in the duplicate finder: the pair isn't suggested again. */
+export async function adminNotDuplicate(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const [aId, bId] = [String(form.get("a") || ""), String(form.get("b") || "")].sort();
+  if (!aId || aId === bId) return failed("Pick two characters.");
+  const found = await db.character.count({ where: { id: { in: [aId, bId] } } });
+  if (found !== 2) return failed("One of them doesn't exist any more.");
+  await db.notDuplicate.upsert({ where: { aId_bId: { aId, bId } }, create: { aId, bId }, update: {} });
+  revalidatePath("/admin/duplicates");
+  return done("Won't be suggested again");
+}
+
+/**
+ * Merges the character `drop` into `keep` (see lib/merge). The admin picks the kept character's current
+ * sect (and second sect for ghouls and mortals) from the two characters' current sects; the other sects
+ * are kept as sects the character left.
+ */
+export async function adminMergeCharacters(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  if (String(form.get("confirm") || "").trim() !== "MERGE") return failed("Type MERGE in the box first, to confirm.");
+  const keepId = String(form.get("keep") || "");
+  const dropId = String(form.get("drop") || "");
+  if (!keepId || keepId === dropId) return failed("Pick two different characters.");
+  const sectId = String(form.get("sectId") || "") || null;
+  const secondSectId = String(form.get("secondSectId") || "") || null;
+
+  const result = await db.$transaction(
+    async (tx) => {
+      // one merge at a time, so two admins can't merge the same characters at once
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('merge-characters'))`;
+      const [keep, drop] = await Promise.all([
+        tx.character.findUnique({ where: { id: keepId } }),
+        tx.character.findUnique({ where: { id: dropId } }),
+      ]);
+      if (!keep || !drop) return failed("One of them doesn't exist any more.");
+      if (keep.ownerId && drop.ownerId && keep.ownerId !== drop.ownerId)
+        return failed("They belong to different players. Give both the same player (or none) first.");
+      const options = new Set([keep.sectId, keep.secondSectId, drop.sectId, drop.secondSectId].filter((x): x is string => !!x));
+      if (sectId ? !options.has(sectId) : options.size > 0) return failed("Pick the current sect.");
+      if (secondSectId && (keep.kind === "KINDRED" || secondSectId === sectId || !options.has(secondSectId)))
+        return failed("That second sect doesn't work here.");
+
+      const plan = await planMerge(tx, keep.id, drop.id);
+      await applyMerge(tx, plan, {
+        ownerId: keep.ownerId ?? drop.ownerId,
+        playerHint: keep.playerHint ?? drop.playerHint,
+        crossOptIn: keep.crossOptIn || drop.crossOptIn,
+        hidePlayer: keep.hidePlayer || drop.hidePlayer,
+        sectId,
+        secondSectId,
+      });
+      return done(`Merged ${drop.name} into ${keep.name}`, "/admin/duplicates");
+    },
+    { timeout: 60_000 },
+  );
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
