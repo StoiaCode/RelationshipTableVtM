@@ -366,3 +366,4 @@ ul.title-winners .title-name { min-width: 12rem; }
 @media (max-width: 700px) { .dup-pair { grid-template-columns: 1fr; } }
 .dup-card { gap: .25rem; }
 .dup-side { justify-content: space-between; }
+.dup-role { font-weight: bold; color: var(--accent-2); margin-bottom: .25rem; }

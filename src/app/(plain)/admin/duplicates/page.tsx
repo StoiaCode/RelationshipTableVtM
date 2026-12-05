@@ -118,11 +118,11 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
         <h1>Merge two characters</h1>
         <div className="dup-pair">
           <div>
-            <div className="small muted">Stays</div>
+            <div className="dup-role">A · stays</div>
             {card(keep)}
           </div>
           <div>
-            <div className="small muted">Is merged in and deleted</div>
+            <div className="dup-role">B · is merged into A and deleted</div>
             {card(drop)}
           </div>
         </div>
@@ -133,8 +133,8 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
         <h2>What happens</h2>
         <ul>
           <li>
-            {keep.name} keeps their name, style, kind and status. {drop.name}&apos;s entries, sect-page opinions, cross-sect opinions, months
-            and titles move to {keep.name}: {plan.moved} entr{plan.moved === 1 ? "y" : "ies"}, {plan.participations} more month
+            A keeps its name, style, kind and status. B&apos;s entries, sect-page opinions, cross-sect opinions, months and titles move
+            to A: {plan.moved} entr{plan.moved === 1 ? "y" : "ies"}, {plan.participations} more month
             {plan.participations === 1 ? "" : "s"} in a table, {plan.titles} title{plan.titles === 1 ? "" : "s"}.
           </li>
           <li>
@@ -147,7 +147,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
               {plan.between} entr{plan.between === 1 ? "y" : "ies"} the two wrote about each other {plan.between === 1 ? "is" : "are"} dropped.
             </li>
           )}
-          <li>Open &ldquo;What?&rdquo; questions and Updates notices about {drop.name} are deleted.</li>
+          <li>Open &ldquo;What?&rdquo; questions and Updates notices about B are deleted.</li>
           <li>
             Player:{" "}
             {ownerClash ? (
@@ -176,7 +176,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
                     <td>{monthLabel(c.monthKey)}</td>
                     <td>{c.kind === "cross" ? "Cross-sect" : `${sectName.get(c.sectId!)}${c.kind === "sectPage" ? " sect page" : ""}`}</td>
                     <td>{what(c)}</td>
-                    <td>{c.keptFrom === "keep" ? keep.name : drop.name}&apos;s (edited last)</td>
+                    <td>{c.keptFrom === "keep" ? "A" : "B"}&apos;s (edited last)</td>
                   </tr>
                 ))}
               </tbody>
@@ -216,13 +216,13 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
               </div>
             )}
             <p className="small muted">
-              Afterwards {keep.name} is on the list of {[...allSectsAfter].map((id) => sectName.get(id)).join(", ") || "no sect"}. A sect
+              Afterwards A is on the list of {[...allSectsAfter].map((id) => sectName.get(id)).join(", ") || "no sect"}. A sect
               that isn&apos;t picked as current counts as one they left: their rows there stay, frozen.
             </p>
             <div className="row">
               <input name="confirm" placeholder="type MERGE" size={12} autoComplete="off" />
               <button className="danger" type="submit">
-                Merge {drop.name} into {keep.name}
+                Merge B into A
               </button>
             </div>
           </ActionForm>

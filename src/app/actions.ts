@@ -936,7 +936,7 @@ export async function adminMergeCharacters(form: FormData): Promise<ActionResult
         sectId,
         secondSectId,
       });
-      return done(`Merged ${drop.name} into ${keep.name}`, "/admin/duplicates");
+      return done(drop.name === keep.name ? `Merged the two ${keep.name}` : `Merged ${drop.name} into ${keep.name}`, "/admin/duplicates");
     },
     { timeout: 60_000 },
   );
