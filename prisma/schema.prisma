@@ -403,3 +403,11 @@ model Title {
   @@unique([monthKey, sectId, rule, characterId])
   @@index([characterId])
 }
+
+/// Discord accounts that may log in without being on the Discord server (set on the Admin page).
+model AllowedLogin {
+  discordId String   @id
+  // who it is and why, for the admins
+  note      String   @default("")
+  createdAt DateTime @default(now())
+}

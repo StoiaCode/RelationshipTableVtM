@@ -3,7 +3,9 @@
 Replaces the relationship spreadsheet. Players log in with Discord, write what their characters
 think of everyone else, and every month is kept as its own snapshot.
 
-- **Discord login**, limited to members of the server set in `DISCORD_GUILD_ID`.
+- **Discord login**, limited to members of the server set in `DISCORD_GUILD_ID`. Admins of everything can let
+  individual Discord accounts in without the server on the Admin page (*Login without the Discord server*); removing
+  one logs it out at once.
 - **You edit only your own characters.** Admins (storytellers) can edit everything, in any month.
 - **Joining a month** puts a character on both axes of that month's grid automatically.
 - **Monthly tracking.** On the first visit of a new month it is created from the previous one:

@@ -13,7 +13,9 @@ import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
 import { currentSectIds, isCurrentIn } from "@/lib/perms";
 import { plainName } from "@/lib/lookalikes";
 import {
+  adminAllowLogin,
   adminCreateCharacter,
+  adminDisallowLogin,
   adminDeleteCharacter,
   adminDeleteFaction,
   adminRemoveFromSect,
@@ -36,7 +38,7 @@ export default async function AdminPage() {
   const me = await requireAnyAdmin();
   const current = currentMonthKey();
   await ensureMonth(db, current);
-  const [userRows, chars, types, sects, exclusions, sectAdmins, titleRules] = await Promise.all([
+  const [userRows, chars, types, sects, exclusions, sectAdmins, titleRules, allowed] = await Promise.all([
     db.user.findMany(),
     loadChars(),
     db.relationType.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }] }),
@@ -44,6 +46,7 @@ export default async function AdminPage() {
     db.sectExclusion.findMany(),
     db.sectAdmin.findMany(),
     db.titleRule.findMany(),
+    me.isAdmin ? db.allowedLogin.findMany({ orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
   ]);
   const mySects = me.isAdmin ? sects : sects.filter((s) => me.adminSectIds.includes(s.id));
   const months = (await listMonthKeys()).map((key) => ({ key, label: monthLabel(key) }));
@@ -375,6 +378,53 @@ export default async function AdminPage() {
               <option value="NEUTRAL">neutral</option>
               <option value="NEGATIVE">negative</option>
             </select>
+            <button className="primary" type="submit">
+              Add
+            </button>
+          </ActionForm>
+
+          <h2>Login without the Discord server</h2>
+          <p className="small muted">
+            Discord accounts on this list can log in even if they aren&apos;t (or are no longer) on the Discord server; they still log in
+            with Discord. The ID is a number: in Discord, turn on Settings → Advanced → Developer Mode, then right-click their name →
+            Copy User ID. Removing someone logs them out at once.
+          </p>
+          {allowed.length > 0 && (
+            <table className="plain">
+              <thead>
+                <tr>
+                  <th>Discord ID</th>
+                  <th>Player</th>
+                  <th>Note</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {allowed.map((a) => {
+                  const u = users.find((x) => x.discordId === a.discordId);
+                  return (
+                    <tr key={a.discordId}>
+                      <td className="small">{a.discordId}</td>
+                      <td>{u ? <>{u.label} <span className="muted small">@{u.username}</span></> : <span className="muted small">hasn&apos;t logged in yet</span>}</td>
+                      <td className="small">{a.note}</td>
+                      <td>
+                        <ActionForm action={adminDisallowLogin} className="row">
+                          <input type="hidden" name="discordId" value={a.discordId} />
+                          <button className="danger" type="submit">
+                            Remove
+                          </button>
+                        </ActionForm>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          <ActionForm action={adminAllowLogin} resetOnSuccess className="row card">
+            <strong>Allow</strong>
+            <input name="discordId" placeholder="Discord user ID" required inputMode="numeric" pattern={"\\d{17,20}"} size={22} />
+            <input name="note" placeholder="Note, e.g. left the server, still plays Isolde" size={40} maxLength={200} />
             <button className="primary" type="submit">
               Add
             </button>

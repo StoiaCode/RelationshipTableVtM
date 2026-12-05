@@ -857,3 +857,29 @@ export async function setTitleHidden(titleId: string, hidden: boolean): Promise<
   revalidatePath("/", "layout");
   return { ok: true };
 }
+
+const DISCORD_ID_RE = /^\d{17,20}$/;
+
+/** Lets a Discord account log in without being on the Discord server. */
+export async function adminAllowLogin(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const discordId = String(form.get("discordId") || "").trim();
+  const note = String(form.get("note") || "").trim().replace(/\s+/g, " ").slice(0, 200);
+  if (!DISCORD_ID_RE.test(discordId))
+    return failed("That isn't a Discord user ID: it is a number of 17 to 20 digits (right-click the name → Copy User ID).");
+  await db.allowedLogin.upsert({ where: { discordId }, create: { discordId, note }, update: { note } });
+  revalidatePath("/admin");
+  return done("Added: they can log in now");
+}
+
+/** Takes a Discord account off the list and logs it out everywhere; if it is on the server, it can log in again. */
+export async function adminDisallowLogin(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const discordId = String(form.get("discordId") || "");
+  await db.$transaction([
+    db.allowedLogin.deleteMany({ where: { discordId } }),
+    db.session.deleteMany({ where: { user: { discordId } } }),
+  ]);
+  revalidatePath("/admin");
+  return done("Removed and logged out");
+}

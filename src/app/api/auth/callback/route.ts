@@ -47,12 +47,17 @@ export async function GET(req: NextRequest) {
   const me = (await meRes.json()) as DiscordUser;
 
   const memberRes = await fetch(`${API}/users/@me/guilds/${guildId}/member`, { headers: auth });
-  if (memberRes.status === 404) return fail("not_member");
-  if (!memberRes.ok) return fail("discord");
-  const member = (await memberRes.json()) as DiscordMember;
+  let member: DiscordMember | null = null;
+  if (memberRes.status === 404) {
+    // not on the server: only accounts on the Admin page's list get in
+    if (!(await db.allowedLogin.findUnique({ where: { discordId: me.id } }))) return fail("not_member");
+  } else if (!memberRes.ok) return fail("discord");
+  else member = (await memberRes.json()) as DiscordMember;
 
-  const displayName = member.nick || me.global_name || me.username;
-  const avatarUrl = member.avatar
+  // without the server, the server nickname is unknown: a returning player keeps the name they had
+  const known = member ? null : await db.user.findUnique({ where: { discordId: me.id }, select: { displayName: true } });
+  const displayName = member?.nick || known?.displayName || me.global_name || me.username;
+  const avatarUrl = member?.avatar
     ? `https://cdn.discordapp.com/guilds/${guildId}/users/${me.id}/avatars/${member.avatar}.png?size=64`
     : me.avatar
       ? `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=64`
@@ -71,7 +76,7 @@ export async function GET(req: NextRequest) {
     },
   });
 
-  await autoClaimCharacters(user.id, [me.username, me.global_name ?? "", member.nick ?? ""]);
+  await autoClaimCharacters(user.id, [me.username, me.global_name ?? "", member?.nick ?? ""]);
   await createSession(user.id);
 
   const res = NextResponse.redirect(`${appUrl()}/`);
