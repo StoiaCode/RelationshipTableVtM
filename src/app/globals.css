@@ -365,3 +365,4 @@ ul.title-winners .title-name { min-width: 12rem; }
 .dup-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 @media (max-width: 700px) { .dup-pair { grid-template-columns: 1fr; } }
 .dup-card { gap: .25rem; }
+.dup-side { justify-content: space-between; }

@@ -86,6 +86,16 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
     </div>
   );
 
+  // equal names need more to tell them apart in a list: sect, player, months played, when added
+  const optionLabel = (c: Char) => {
+    const sect = currentSectIds(c).map((id) => sectName.get(id)).join(" and ") || "no sect";
+    const who = c.owner ? `@${c.owner.username}` : c.playerHint || "nobody";
+    const twin = chars.some((o) => o.id !== c.id && o.name === c.name);
+    const n = months.get(c.id) ?? 0;
+    const extra = twin ? ` · ${n} month${n === 1 ? "" : "s"} · added ${c.createdAt.toLocaleDateString("de-DE")}` : "";
+    return `${c.name} — ${sect} · ${who}${extra}`;
+  };
+
   const keep = keepId ? byId.get(keepId) : undefined;
   const drop = dropId ? byId.get(dropId) : undefined;
 
@@ -117,7 +127,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
           </div>
         </div>
         <p className="small">
-          <Link href={`/admin/duplicates?keep=${drop.id}&drop=${keep.id}`}>Swap: keep {drop.name} instead</Link>
+          <Link href={`/admin/duplicates?keep=${drop.id}&drop=${keep.id}`}>Swap: keep the other one instead</Link>
         </p>
 
         <h2>What happens</h2>
@@ -241,7 +251,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
           </option>
           {chars.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {optionLabel(c)}
             </option>
           ))}
         </select>
@@ -251,7 +261,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
           </option>
           {chars.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {optionLabel(c)}
             </option>
           ))}
         </select>
@@ -267,16 +277,22 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
           <section key={`${a.id}|${b.id}`} className="card stack">
             <div className="small muted">{REASON_TEXT[reason]}</div>
             <div className="dup-pair">
-              {card(a)}
-              {card(b)}
+              {[
+                [a, b],
+                [b, a],
+              ].map(([k, d]) => (
+                // the button sits under the character it keeps: with two equal names, the place is what tells them apart
+                <div key={k.id} className="stack dup-side">
+                  {card(k)}
+                  <div>
+                    <Link className="btn small-btn" href={`/admin/duplicates?keep=${k.id}&drop=${d.id}`}>
+                      Keep this one, merge the other in…
+                    </Link>
+                  </div>
+                </div>
+              ))}
             </div>
             <div className="row">
-              <Link className="btn small-btn" href={`/admin/duplicates?keep=${a.id}&drop=${b.id}`}>
-                Keep {a.name}…
-              </Link>
-              <Link className="btn small-btn" href={`/admin/duplicates?keep=${b.id}&drop=${a.id}`}>
-                Keep {b.name}…
-              </Link>
               <span className="spacer" />
               <ActionForm action={adminNotDuplicate} className="row">
                 <input type="hidden" name="a" value={a.id} />
