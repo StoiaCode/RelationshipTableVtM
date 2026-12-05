@@ -2,7 +2,7 @@ FROM node:22.22-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache openssl
 COPY package.json package-lock.json ./
-COPY prisma ./prisma
+# only the lock file: a schema or migration change must not reinstall everything (the build runs "prisma generate")
 RUN npm ci
 
 FROM deps AS build
