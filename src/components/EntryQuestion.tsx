@@ -37,6 +37,7 @@ export function AskAboutEntry({
   writer,
   state,
   noPlayer,
+  paired = false,
 }: {
   monthKey: string;
   scope: string;
@@ -47,6 +48,8 @@ export function AskAboutEntry({
   state: QueryState;
   /** nobody plays the writing character yet: there is nobody to ask */
   noPlayer: boolean;
+  /** the entry has a paired type (Sire of / Childe of): "Wrong way around?" is offered too */
+  paired?: boolean;
 }) {
   const [pending, run] = useRun();
   const [choosing, setChoosing] = useState(false);
@@ -89,7 +92,9 @@ export function AskAboutEntry({
   return (
     <div className="row query-row small">
       <span className="muted">Ask {writer}&apos;s player:</span>
-      {(Object.keys(QUERY_REASONS) as QueryReasonKey[]).map((r) => (
+      {(Object.keys(QUERY_REASONS) as QueryReasonKey[])
+        .filter((r) => paired || r !== "WRONG_WAY")
+        .map((r) => (
         <button
           key={r}
           type="button"

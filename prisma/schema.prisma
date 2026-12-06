@@ -338,6 +338,7 @@ model Notice {
 enum QueryReason {
   WRONG_CHARACTER
   NEVER_MET
+  WRONG_WAY
   UNCLEAR
 }
 

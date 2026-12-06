@@ -112,7 +112,7 @@ export default async function CharacterPage({
   // "What?" questions: only between the two players, and only about this month's entries
   const asking = isOwner && isCurrentMonth(monthKey);
   const queries = asking ? await queriesOf(monthKey, [sect.id, CROSS_SCOPE], ch.id) : new Map();
-  const ask = (scope: string, o: { id: string; name: string; ownerId: string | null }) =>
+  const ask = (scope: string, o: { id: string; name: string; ownerId: string | null }, typeIds: string[]) =>
     asking &&
     o.ownerId !== user.id && (
       <AskAboutEntry
@@ -123,6 +123,7 @@ export default async function CharacterPage({
         writer={o.name}
         state={queryState(queries.get(`${scope}|${o.id}|${ch.id}`))}
         noPlayer={!o.ownerId}
+        paired={typeIds.some((t) => typeById.get(t)?.oppositeId)}
       />
     );
   // an open question about one of this character's entries, for its writer
@@ -162,7 +163,7 @@ export default async function CharacterPage({
                   </span>
                 </div>
               )}
-              {ask(CROSS_SCOPE, o)}
+              {ask(CROSS_SCOPE, o, crossLite(user, r, x!.byId).typeIds)}
             </div>
           </div>
         );
@@ -405,7 +406,7 @@ export default async function CharacterPage({
                   </div>
                   <div className="stack">
                     <EntryView e={e} typeById={typeById} />
-                    {ask(sect.id, o)}
+                    {ask(sect.id, o, e.typeIds)}
                   </div>
                 </div>
               );

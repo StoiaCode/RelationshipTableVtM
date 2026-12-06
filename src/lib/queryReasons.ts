@@ -2,6 +2,11 @@
 export const QUERY_REASONS = {
   WRONG_CHARACTER: { short: "Wrong character?", full: "Wrong character? You may have confused me with someone else." },
   NEVER_MET: { short: "We haven't met", full: "We haven't met in character." },
+  /** offered only when the entry has a paired type (Sire of / Childe of) */
+  WRONG_WAY: {
+    short: "Wrong way around?",
+    full: "Wrong way around? I think you picked a type from my side, like Domitor of instead of Ghoul of.",
+  },
   UNCLEAR: { short: "Not sure what this refers to", full: "Not sure what this refers to." },
 } as const;
 export type QueryReasonKey = keyof typeof QUERY_REASONS;
