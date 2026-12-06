@@ -42,7 +42,13 @@ export function CharacterName({ c, scale = 1, maxPx }: { c: NameStyle; scale?: n
   const tag = c.status === "DEAD" ? " †" : c.status === "RETIRED" ? " (retired)" : "";
   const kind = c.kind ? KIND_TAG[c.kind] : undefined;
   return (
-    <span className="cname" style={nameCss(c, scale, maxPx)} data-size={namePx(c, scale, maxPx)} data-name={c.name} title={c.name + (kind ? ` (${kind})` : "") + tag}>
+    <span
+      className="cname"
+      style={nameCss(c, scale, maxPx)}
+      data-size={namePx(c, scale, maxPx)}
+      data-name={c.name}
+      title={c.name + (kind ? ` (${kind})` : "") + tag}
+    >
       {c.name}
       {kind && <span className="kind-tag">{kind}</span>}
       {tag && <span style={{ fontSize: ".7em", opacity: 0.7 }}>{tag}</span>}
