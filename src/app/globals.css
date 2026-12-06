@@ -421,3 +421,14 @@ ul.title-winners .title-name { min-width: 12rem; }
   .view-tabs { flex-wrap: nowrap; margin: .25rem 0 .4rem; }
   .view-tab { flex: 1; font-size: .82rem; padding: .35rem .4rem; justify-content: center; text-align: center; }
 }
+
+/* ---- phones: entries on a character page read first, the editor opens on "Edit" ---- */
+.entry-read, .entry-close { display: none; }
+@media (max-width: 700px) {
+  .entry-editor:not(.editing) .entry-edit { display: none; }
+  .entry-editor:not(.editing) .entry-read { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; }
+  .entry-read > .stack { flex: 1 1 100%; }
+  .entry-read .muted { flex: 1; align-self: center; }
+  .entry-editor.editing .entry-close { display: inline-flex; margin-left: auto; }
+  .entry { padding: .6rem 0; }
+}
