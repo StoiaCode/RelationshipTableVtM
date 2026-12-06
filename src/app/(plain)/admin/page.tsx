@@ -22,6 +22,8 @@ import {
   adminSaveExclusions,
   adminSaveFaction,
   adminCreateRelationType,
+  adminPairTypes,
+  adminUnpairType,
   adminSetUserAdmin,
   adminUpdateCharacter,
 } from "@/app/actions";
@@ -119,7 +121,8 @@ export default async function AdminPage() {
           <>
             {" "}
             <Link href="/admin/stats">All sects in numbers →</Link>{" "}
-            · <Link href="/admin/duplicates">Duplicate characters →</Link>
+            · <Link href="/admin/duplicates">Duplicate characters →</Link>{" "}
+            · <Link href="/admin/pairs">Mixed-up type pairs →</Link>
           </>
         )}
       </p>
@@ -382,6 +385,64 @@ export default async function AdminPage() {
             <button className="primary" type="submit">
               Add
             </button>
+          </ActionForm>
+
+          <h3>Pairs</h3>
+          <p className="small muted">
+            Two types that mean the same from the other side, like Sire of and Childe of. When one character picks one of them, the
+            other character&apos;s player is offered its other side, and picking the same one both ways gets a warning.{" "}
+            <Link href="/admin/pairs">Mixed-up pairs in the tables →</Link>
+          </p>
+          {types.some((t) => t.oppositeId && t.id < t.oppositeId) && (
+            <ul className="pair-list">
+              {types
+                .filter((t) => t.oppositeId && t.id < t.oppositeId)
+                .map((t) => {
+                  const o = types.find((x) => x.id === t.oppositeId)!;
+                  return (
+                    <li key={t.id} className="row">
+                      <span className="chip static" style={{ background: t.color, color: t.textColor }}>
+                        {t.name}
+                      </span>
+                      ⇄
+                      <span className="chip static" style={{ background: o.color, color: o.textColor }}>
+                        {o.name}
+                      </span>
+                      <ActionForm action={adminUnpairType}>
+                        <input type="hidden" name="id" value={t.id} />
+                        <button type="submit" className="small-btn">
+                          Remove pair
+                        </button>
+                      </ActionForm>
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
+          <ActionForm action={adminPairTypes} resetOnSuccess className="row card">
+            <strong>New pair</strong>
+            <select name="a" required defaultValue="">
+              <option value="" disabled>
+                type…
+              </option>
+              {types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            ⇄
+            <select name="b" required defaultValue="">
+              <option value="" disabled>
+                its other side…
+              </option>
+              {types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+            <button type="submit">Pair</button>
           </ActionForm>
 
           <h2>Login without the Discord server</h2>

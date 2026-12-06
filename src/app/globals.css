@@ -432,3 +432,9 @@ ul.title-winners .title-name { min-width: 12rem; }
   .entry-editor.editing .entry-close { display: inline-flex; margin-left: auto; }
   .entry { padding: .6rem 0; }
 }
+
+/* paired relationship types (Sire of / Childe of) */
+.entry-hint { margin-bottom: -.2rem; }
+.pair-note { gap: .5rem; align-items: center; }
+.pair-list, .pair-issues { list-style: none; padding: 0; margin: .4rem 0 .8rem; display: grid; gap: .45rem; }
+.pair-issues li { gap: .35rem; align-items: center; }

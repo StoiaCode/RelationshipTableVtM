@@ -102,6 +102,12 @@ export default async function CharacterPage({
       : x.shown.filter((e) => e.fromId === ch.id).map((e) => ({ o: x.byId.get(e.toId)!, e: crossLite(user, e, x.byId) }));
   const crossGroups = groupBySect(crossOut, sectName, sectOrder);
   const crossIn = x ? x.shown.filter((e) => e.toId === ch.id) : [];
+  // the other character's opinion about this one, if this viewer may read it (for paired types)
+  const theirCross = (oId: string) => {
+    const r = x?.valid.find((v) => v.fromId === oId && v.toId === ch.id);
+    const lite = r && crossLite(user, r, x!.byId);
+    return lite && !lite.hidden ? lite.typeIds : undefined;
+  };
   const mayReveal = ch.ownerId === user.id || user.isAdmin;
   // "What?" questions: only between the two players, and only about this month's entries
   const asking = isOwner && isCurrentMonth(monthKey);
@@ -314,6 +320,8 @@ export default async function CharacterPage({
                         target={{ kind: "character", fromId: ch.id, toId: o.id }}
                         initial={entries[`${ch.id}|${o.id}`]}
                         types={types}
+                        names={{ me: ch.name, them: o.name }}
+                        theirTypeIds={entries[`${o.id}|${ch.id}`]?.typeIds}
                       />
                     ) : (
                       <EntryView e={entries[`${ch.id}|${o.id}`]} typeById={typeById} />
@@ -344,7 +352,15 @@ export default async function CharacterPage({
                     <div className="stack">
                       {asked(CROSS_SCOPE, o)}
                       {editable && inCross ? (
-                        <EntryEditor sectId={sect.id} monthKey={monthKey} target={{ kind: "cross", fromId: ch.id, toId: o.id }} initial={e} types={types} />
+                        <EntryEditor
+                          sectId={sect.id}
+                          monthKey={monthKey}
+                          target={{ kind: "cross", fromId: ch.id, toId: o.id }}
+                          initial={e}
+                          types={types}
+                          names={{ me: ch.name, them: o.name }}
+                          theirTypeIds={theirCross(o.id)}
+                        />
                       ) : (
                         <CrossEntryView e={e} about={o.name} typeById={typeById} />
                       )}

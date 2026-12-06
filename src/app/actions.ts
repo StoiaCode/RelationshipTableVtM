@@ -728,6 +728,33 @@ export async function adminReorderRelationTypes(ids: string[]): Promise<ActionRe
   return done("Order saved");
 }
 
+/** Pairs two types that mean the same from the other side (Sire of / Childe of). Earlier pairs of either end. */
+export async function adminPairTypes(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const a = String(form.get("a") || "");
+  const b = String(form.get("b") || "");
+  if (!a || !b) return failed("Pick two types.");
+  if (a === b) return failed("A type can't be its own other side. Types that read the same both ways (Rival) need no pair.");
+  const found = await db.relationType.findMany({ where: { id: { in: [a, b] } }, select: { id: true, name: true } });
+  if (found.length !== 2) return failed("One of these types doesn't exist any more. Reload the page.");
+  await db.$transaction([
+    db.relationType.updateMany({ where: { OR: [{ id: { in: [a, b] } }, { oppositeId: { in: [a, b] } }] }, data: { oppositeId: null } }),
+    db.relationType.update({ where: { id: a }, data: { oppositeId: b } }),
+    db.relationType.update({ where: { id: b }, data: { oppositeId: a } }),
+  ]);
+  revalidatePath("/", "layout");
+  const name = new Map(found.map((t) => [t.id, t.name]));
+  return done(`${name.get(a)} and ${name.get(b)} are now each other's other side`);
+}
+
+export async function adminUnpairType(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const id = String(form.get("id") || "");
+  await db.relationType.updateMany({ where: { OR: [{ id }, { oppositeId: id }] }, data: { oppositeId: null } });
+  revalidatePath("/", "layout");
+  return done("Pair removed");
+}
+
 export async function adminDeleteRelationType(form: FormData): Promise<ActionResult> {
   await requireAdmin();
   const id = String(form.get("id") || "");

@@ -110,6 +110,10 @@ model RelationType {
   sortOrder Int     @default(0)
   archived  Boolean @default(false)
   tone      Tone    @default(NEUTRAL)
+  /// the type that means the same from the other side (Sire of / Childe of); always set on both
+  oppositeId String?       @unique
+  opposite   RelationType? @relation("Opposite", fields: [oppositeId], references: [id], onDelete: SetNull)
+  oppositeOf RelationType? @relation("Opposite")
 
   entries        EntryType[]
   factionEntries FactionEntryType[]

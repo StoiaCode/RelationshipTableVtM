@@ -12,6 +12,10 @@ think of everyone else, and every month is kept as its own snapshot.
   active characters keep playing and their entries carry over. Past months are read-only for players.
   Retired and dead characters aren't carried over.
 - **Several relationship types per entry** (Romantic *and* Rival), each with its colour. Admins manage the list.
+- **Paired types:** types that mean the same from the other side (Sire of / Childe of, Domitor of / Ghoul of) can be
+  paired on the Admin page. Family types read "I am ___ them", and the editor says so above the types. When the other
+  character picked one side, the player is offered the other; picking the same side both ways gets a warning. *Mixed-up
+  type pairs* (Admin page, admins of everything) lists those cases per month.
 - **Name styling:** any Google Font, size, bold/italic, text and background colour. In the tables a name that doesn't fit
   its cell is shown smaller, so no word is split and it takes at most three lines.
 - **Sects.** Every character is in one sect (Camarilla, Anarchs, Sabbat, Independents / Autarks; admins can edit the

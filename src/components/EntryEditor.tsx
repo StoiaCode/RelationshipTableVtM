@@ -19,12 +19,18 @@ export function EntryEditor({
   target,
   initial,
   types,
+  names,
+  theirTypeIds,
 }: {
   sectId: string;
   monthKey: string;
   target: Target;
   initial?: EntryLite;
   types: RelType[];
+  /** for an entry about another character: both names, for the hint above the types */
+  names?: { me: string; them: string };
+  /** the types of the other character's entry about this one, to check paired types (Sire of / Childe of) against */
+  theirTypeIds?: string[];
 }) {
   const [text, setText] = useState(initial?.text ?? "");
   const [typeIds, setTypeIds] = useState<string[]>(initial?.typeIds ?? []);
@@ -38,6 +44,34 @@ export function EntryEditor({
 
   const dirty = text !== saved.text || typeIds.slice().sort().join() !== saved.typeIds.slice().sort().join();
   const visibleTypes = types.filter((t) => !t.archived || typeIds.includes(t.id));
+
+  // paired types (Sire of / Childe of): both picking the same side, or one side not picked yet
+  const theirs = theirTypeIds ?? [];
+  const pairNotes: { key: string; text: string; label: string; act: () => void }[] = [];
+  if (names) {
+    for (const id of typeIds) {
+      const t = typeById.get(id);
+      const o = t?.oppositeId ? typeById.get(t.oppositeId) : undefined;
+      if (t && o && theirs.includes(id))
+        pairNotes.push({
+          key: `same-${id}`,
+          text: `${names.them} also picked “${t.name}” about ${names.me}, and both can’t be. If ${names.them} is “${t.name}” ${names.me}, then ${names.me} is “${o.name}” ${names.them}.`,
+          label: `Use “${o.name}” instead`,
+          act: () => setTypeIds((cur) => [...cur.filter((x) => x !== id && x !== o.id), o.id]),
+        });
+    }
+    for (const id of theirs) {
+      const t = typeById.get(id);
+      const o = t?.oppositeId ? typeById.get(t.oppositeId) : undefined;
+      if (t && o && !o.archived && !typeIds.includes(o.id) && !typeIds.includes(id))
+        pairNotes.push({
+          key: `other-${id}`,
+          text: `${names.them} picked “${t.name}” about ${names.me}, which makes ${names.me} “${o.name}” ${names.them}.`,
+          label: `Add “${o.name}”`,
+          act: () => setTypeIds((cur) => [...cur, o.id]),
+        });
+    }
+  }
 
   function toggle(id: string) {
     setJustSaved(false);
@@ -93,6 +127,11 @@ export function EntryEditor({
         </button>
       </div>
       <div className="stack entry-edit">
+        {names && (
+          <div className="small muted entry-hint">
+            What {names.me} is to {names.them}, or how {names.me} sees {names.them}
+          </div>
+        )}
         <div className="chips">
           {visibleTypes.map((t) => (
             <button
@@ -107,6 +146,21 @@ export function EntryEditor({
             </button>
           ))}
         </div>
+        {pairNotes.map((n) => (
+          <div key={n.key} className="notice small row pair-note">
+            <span>{n.text}</span>
+            <button
+              type="button"
+              className="small-btn"
+              onClick={() => {
+                setJustSaved(false);
+                n.act();
+              }}
+            >
+              {n.label}
+            </button>
+          </div>
+        ))}
         {!typeIds.length && initial?.legacyColor && (
           <div className="small muted">
             Imported colour{" "}

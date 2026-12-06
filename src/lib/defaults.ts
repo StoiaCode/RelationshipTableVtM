@@ -10,10 +10,10 @@ export const DEFAULT_RELATION_TYPES: { name: string; color: string; tone?: Tone 
   { name: "Romantic", color: "#9900ff", tone: "POSITIVE" },
   { name: "Family", color: "#d9ead3", tone: "POSITIVE" },
   { name: "Blood Bond", color: "#ff00ff" },
-  { name: "Sired", color: "#8e7cc3" },
+  { name: "Sire of", color: "#8e7cc3" },
   { name: "Childe of", color: "#6aa84f" },
   { name: "Ghoul of", color: "#ffe599" },
-  { name: "Domitor", color: "#ff0000" },
+  { name: "Domitor of", color: "#ff0000" },
   { name: "Respect", color: "#e6b8af", tone: "POSITIVE" },
   { name: "Indifference", color: "#b7b7b7" },
   { name: "It's Complicated", color: "#c27ba0" },
@@ -22,6 +22,12 @@ export const DEFAULT_RELATION_TYPES: { name: string; color: string; tone?: Tone 
   { name: "Dislike", color: "#e06666", tone: "NEGATIVE" },
   { name: "Rival", color: "#980000", tone: "NEGATIVE" },
   { name: "Hateful", color: "#000000", tone: "NEGATIVE" },
+];
+
+/** Types that mean the same from the other side. */
+export const DEFAULT_OPPOSITES: [string, string][] = [
+  ["Sire of", "Childe of"],
+  ["Domitor of", "Ghoul of"],
 ];
 
 /** Default sects; the titles and colours can be changed on the Admin page. */
@@ -47,8 +53,14 @@ export async function ensureDefaults(db: PrismaClient) {
       })),
       skipDuplicates: true,
     });
-    // a fresh site also gets the default titles
     const typeId = new Map((await db.relationType.findMany({ select: { id: true, name: true } })).map((t) => [t.name, t.id]));
+    for (const [a, b] of DEFAULT_OPPOSITES) {
+      const [ia, ib] = [typeId.get(a), typeId.get(b)];
+      if (!ia || !ib) continue;
+      await db.relationType.update({ where: { id: ia }, data: { oppositeId: ib } });
+      await db.relationType.update({ where: { id: ib }, data: { oppositeId: ia } });
+    }
+    // a fresh site also gets the default titles
     await db.titleRule.createMany({
       data: [
         ...Object.entries(DEFAULT_TITLES).map(([rule, title]) => ({ scope: DEFAULT_SCOPE, rule, title })),

@@ -54,7 +54,16 @@ export const withAlias = (name: string) => {
 };
 
 export type Tone = "POSITIVE" | "NEUTRAL" | "NEGATIVE";
-export type RelType = { id: string; name: string; color: string; textColor: string; archived: boolean; tone: Tone };
+export type RelType = {
+  id: string;
+  name: string;
+  color: string;
+  textColor: string;
+  archived: boolean;
+  tone: Tone;
+  /** the type that means the same from the other side (Sire of / Childe of), if paired */
+  oppositeId: string | null;
+};
 export type EntryLite = {
   text: string;
   typeIds: string[];
@@ -68,7 +77,7 @@ export type EntryLite = {
 export async function getRelationTypes(): Promise<RelType[]> {
   return db.relationType.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, color: true, textColor: true, archived: true, tone: true },
+    select: { id: true, name: true, color: true, textColor: true, archived: true, tone: true, oppositeId: true },
   });
 }
 

@@ -27,7 +27,7 @@ export async function awardTitles(db: PrismaClient, currentKey: string): Promise
         const [sects, rules, types, parts, entries] = await Promise.all([
           tx.faction.findMany({ select: { id: true } }),
           tx.titleRule.findMany(),
-          tx.relationType.findMany({ select: { id: true, name: true, color: true, textColor: true, archived: true, tone: true } }),
+          tx.relationType.findMany({ select: { id: true, name: true, color: true, textColor: true, archived: true, tone: true, oppositeId: true } }),
           tx.participation.findMany({ where: { monthKey: prev.key }, select: { sectId: true, characterId: true } }),
           tx.entry.findMany({ where: { monthKey: prev.key }, include: { types: { select: { typeId: true } } } }),
         ]);
