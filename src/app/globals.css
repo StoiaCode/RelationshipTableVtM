@@ -392,3 +392,32 @@ ul.title-winners .title-name { min-width: 12rem; }
   table.both-sides, table.both-sides tbody, table.both-sides tr, table.both-sides th, table.both-sides td { display: block; width: auto !important; }
   table.both-sides th { border-bottom: 0; padding-bottom: 0; }
 }
+
+/* ---- phones: the relationship tables get as much of the screen as possible ---- */
+.grid-panel-btn, .grid-legend-phone { display: none; }
+.grid-panel { display: contents; }
+@media (max-width: 700px) {
+  main.wide { padding: .5rem .5rem .25rem; }
+  .page-head { margin-bottom: .4rem !important; gap: .4rem .6rem; }
+  .page-head h1 { font-size: 1.05rem; }
+  /* the month is in the picker next to it */
+  .page-head .h1-month, .page-head label.inline > .muted { display: none; }
+  .legend-page, .grid-hint, .grid-note { display: none; }
+
+  .grid-toolbar { margin-bottom: .4rem; gap: .4rem; }
+  .grid-panel-btn { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .6rem; }
+  .grid-panel { display: none; }
+  .grid-shell.panel-open .grid-panel { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; width: 100%; order: 3; }
+  .grid-shell.panel-open .grid-legend-phone { display: block; }
+  .grid-legend-phone .chip { font-size: .75rem; padding: .1rem .5rem; }
+  .zoom-controls button { padding: .3rem .5rem; }
+  .zoom-value { min-width: 3.4rem; }
+
+  table.rel thead th { min-width: 104px; max-width: 104px; padding: .35rem .25rem; }
+  table.rel tbody th, table.rel thead th.corner { min-width: 112px; max-width: 112px; padding: .3rem .35rem; }
+  table.rel thead th.corner { font-size: .68rem; }
+  table.rel td { min-width: 104px; max-width: 104px; height: 64px; padding: .25rem .3rem; font-size: .72rem; }
+
+  .view-tabs { flex-wrap: nowrap; margin: .25rem 0 .4rem; }
+  .view-tab { flex: 1; font-size: .82rem; padding: .35rem .4rem; justify-content: center; text-align: center; }
+}

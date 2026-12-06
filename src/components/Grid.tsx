@@ -7,6 +7,7 @@ import type { EntryLite, GridRow, RelType } from "@/lib/data";
 import { CellDialog } from "./CellDialog";
 import { normSearch } from "@/lib/search";
 import { contrastText, typesBackground } from "@/lib/colors";
+import { Legend } from "./Legend";
 
 /** `sub`: a small line under the name (cross-sect: the character's sect) */
 export type GridCol = { id: string; name: string; style?: NameStyle; sub?: string; alias?: string };
@@ -74,6 +75,9 @@ const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
 const OVERVIEW_BELOW = 0.55; // below this zoom, cells show only their colour
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+// phones start a little zoomed out, so about three columns fit next to the names
+const PHONE = "(max-width: 700px)";
+const PHONE_ZOOM = 0.85;
 
 /**
  * Pan (drag with the mouse) and zoom (ctrl/⌘ + wheel, trackpad pinch, two-finger pinch on touch screens)
@@ -130,6 +134,7 @@ function usePanZoom(storageKey: string) {
     try {
       const saved = Number(localStorage.getItem(storageKey));
       if (saved) setZoom(saved);
+      else if (window.matchMedia(PHONE).matches) setZoom(PHONE_ZOOM);
     } catch {}
 
     // ctrl/⌘ + wheel, and trackpad pinch (browsers report it as ctrl + wheel)
@@ -226,6 +231,9 @@ export function Grid(props: Props) {
   const [q, setQ] = useState("");
   const [mine, setMine] = useState(false);
   const [typeFilter, setTypeFilter] = useState("");
+  // phones: the colours and filters fold away behind one button, so the table gets the screen
+  const [panel, setPanel] = useState(false);
+  const filtering = !!q || mine || !!typeFilter;
   const [open, setOpen] = useState<{ row: Row; col: GridCol } | null>(null);
   const { wrapRef, zoomRef, zoomLabel, setZoom, fit, onClickCapture } = usePanZoom(`grid-zoom-${kind}`);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -236,16 +244,16 @@ export function Grid(props: Props) {
   // accents don't matter, and a name in look-alike letters is also found by its Latin reading
   const needle = normSearch(q);
   const found = (x: { name: string; alias?: string }) => normSearch(`${x.name} ${x.alias ?? ""}`).includes(needle);
-  const shownRows = rows.filter(
-    (r) => (!mine || r.ownerId === userId) && (!needle || found(r)),
-  );
+  const shownRows = rows.filter((r) => (!mine || r.ownerId === userId) && (!needle || found(r)));
   const shownCols = kind !== "faction" && needle && !mine ? cols.filter(found) : cols;
 
   // highlight the column under the pointer (the row is done in CSS) without re-rendering the table
   const onMouseOver = (e: React.MouseEvent) => {
     const c = (e.target as HTMLElement).closest("[data-c]")?.getAttribute("data-c");
     if (hoverStyle.current)
-      hoverStyle.current.textContent = c ? `table.rel [data-c="${CSS.escape(c)}"]{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}` : "";
+      hoverStyle.current.textContent = c
+        ? `table.rel [data-c="${CSS.escape(c)}"]{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}`
+        : "";
   };
 
   const toggleFullscreen = () => {
@@ -254,23 +262,35 @@ export function Grid(props: Props) {
   };
 
   return (
-    <div ref={shellRef} className="grid-shell">
+    <div ref={shellRef} className={`grid-shell${panel ? " panel-open" : ""}`}>
       <div className="row grid-toolbar">
-        <input placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <label className="inline">
-          <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only my characters
-        </label>
-        <label className="inline">
-          <span className="muted">Highlight</span>
-          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-            <option value="">all relationship types</option>
-            {types.filter((t) => !t.archived).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <button type="button" className="grid-panel-btn" aria-expanded={panel} onClick={() => setPanel((p) => !p)}>
+          Colours &amp; filters{filtering && <span className="nav-badge">on</span>}{" "}
+          <span aria-hidden="true">{panel ? "▴" : "▾"}</span>
+        </button>
+        {/* on wider screens this wrapper is display: contents, so the toolbar looks as it always did */}
+        <div className="grid-panel">
+          <div className="grid-legend-phone">
+            <Legend types={types} />
+          </div>
+          <input placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <label className="inline">
+            <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only my characters
+          </label>
+          <label className="inline">
+            <span className="muted">Highlight</span>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <option value="">all relationship types</option>
+              {types
+                .filter((t) => !t.archived)
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </div>
         <span className="spacer" />
         <div className="zoom-controls" role="group" aria-label="Zoom">
           <button type="button" onClick={() => setZoom(zoomRef.current / 1.25)} title="Zoom out (Ctrl + scroll)">
@@ -292,7 +312,13 @@ export function Grid(props: Props) {
       </div>
 
       <style ref={hoverStyle} />
-      <div ref={wrapRef} className="grid-wrap" onClickCapture={onClickCapture} onMouseOver={onMouseOver} onMouseLeave={onMouseOver}>
+      <div
+        ref={wrapRef}
+        className="grid-wrap"
+        onClickCapture={onClickCapture}
+        onMouseOver={onMouseOver}
+        onMouseLeave={onMouseOver}
+      >
         <table className="rel">
           <thead>
             <tr>
@@ -325,7 +351,11 @@ export function Grid(props: Props) {
                     <td
                       key={c.id}
                       data-c={c.id}
-                      className={[e ? "" : "empty", e?.hidden ? "masked" : "", kind === "character" && r.id === c.id ? "self" : ""].join(" ")}
+                      className={[
+                        e ? "" : "empty",
+                        e?.hidden ? "masked" : "",
+                        kind === "character" && r.id === c.id ? "self" : "",
+                      ].join(" ")}
                       style={{ ...cellStyle(e, typeById), opacity: faded ? 0.18 : 1 }}
                       onClick={() => (e || editable.has(r.id)) && setOpen({ row: r, col: c })}
                       title={e?.hidden ? "Has an opinion; not revealed" : e?.text || undefined}

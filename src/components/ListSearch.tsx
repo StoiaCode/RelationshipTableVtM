@@ -74,7 +74,9 @@ export function CollapsibleSect({
       requestAnimationFrame(() => target.scrollIntoView());
       return;
     }
-    if (localStorage.getItem(`fold:${storageKey}`) === "closed") setOpen(false);
+    const saved = localStorage.getItem(`fold:${storageKey}`);
+    // on phones the notes start folded (until opened once), so what follows them fits on the screen
+    if (saved === "closed" || (!saved && window.matchMedia("(max-width: 700px)").matches)) setOpen(false);
   }, [storageKey]);
   const toggle = () => {
     const next = !open;
@@ -103,7 +105,9 @@ export function CollapsibleSect({
 export function FoldNotes({ storageKey, title, children }: { storageKey: string; title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true);
   useEffect(() => {
-    if (localStorage.getItem(`fold:${storageKey}`) === "closed") setOpen(false);
+    const saved = localStorage.getItem(`fold:${storageKey}`);
+    // on phones the notes start folded (until opened once), so what follows them fits on the screen
+    if (saved === "closed" || (!saved && window.matchMedia("(max-width: 700px)").matches)) setOpen(false);
   }, [storageKey]);
   const toggle = () => {
     setOpen(!open);

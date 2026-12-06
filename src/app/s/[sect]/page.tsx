@@ -39,9 +39,9 @@ export default async function RelationsPage({
 
   return (
     <main className="wide">
-      <div className="row" style={{ marginBottom: ".75rem" }}>
+      <div className="row page-head" style={{ marginBottom: ".75rem" }}>
         <h1 style={{ margin: 0 }}>
-          {sect.name} — {monthLabel(monthKey)}
+          {sect.name}<span className="h1-month"> — {monthLabel(monthKey)}</span>
         </h1>
         <MonthPicker months={months} value={monthKey} labels={labels} />
         {!current && <span className="notice small">Past month: read only.</span>}
@@ -59,7 +59,8 @@ export default async function RelationsPage({
         </div>
       )}
 
-      <div style={{ marginBottom: ".75rem" }}>
+      {/* on phones the legend sits in the table's "Colours & filters" panel instead */}
+      <div className="legend-page" style={{ marginBottom: ".75rem" }}>
         <Legend types={types} />
       </div>
 
@@ -80,7 +81,7 @@ export default async function RelationsPage({
           editableIds={chars.filter((c) => canEditCharacter(user, c, sect.id, monthKey)).map((c) => c.id)}
         />
       )}
-      <p className="small muted">
+      <p className="small muted grid-note">
         Each row is that character&apos;s view of the column character; the dashed diagonal is how they see themselves.
       </p>
     </main>
