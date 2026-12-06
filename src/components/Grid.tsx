@@ -127,7 +127,17 @@ export function cellStyle(e: EntryLite | undefined, typeById: Map<string, RelTyp
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
 const OVERVIEW_BELOW = 0.55; // below this zoom, cells show only their colour
-const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+/** The zoom at which the whole table fits the box; a big table may need less than MIN_ZOOM for that. */
+function fitZoom(el: HTMLElement, zoom: number): number {
+  const table = el.querySelector("table");
+  if (!table) return MIN_ZOOM;
+  const r = table.getBoundingClientRect();
+  if (!r.width || !r.height) return MIN_ZOOM;
+  return zoom * Math.min(el.clientWidth / r.width, el.clientHeight / r.height) * 0.98;
+}
+// zooming out stops at MIN_ZOOM, or where the whole table fits if that is further out
+const clampZoom = (z: number, el: HTMLElement, zoom: number) =>
+  Math.min(MAX_ZOOM, Math.max(Math.min(MIN_ZOOM, fitZoom(el, zoom)), z));
 // phones start a little zoomed out, so about three columns fit next to the names
 const PHONE = "(max-width: 700px)";
 const PHONE_ZOOM = 0.85;
@@ -148,7 +158,7 @@ function usePanZoom(storageKey: string) {
       const el = wrapRef.current;
       if (!el) return;
       const prev = zoomRef.current;
-      next = clampZoom(next);
+      next = clampZoom(next, el, prev);
       if (Math.abs(next - prev) < 0.001) return;
       const rect = el.getBoundingClientRect();
       const ax = anchor ? anchor.x - rect.left : el.clientWidth / 2;
@@ -171,12 +181,8 @@ function usePanZoom(storageKey: string) {
 
   const fit = useCallback(() => {
     const el = wrapRef.current;
-    const table = el?.querySelector("table");
-    if (!el || !table) return;
-    const z = zoomRef.current;
-    const w = table.getBoundingClientRect().width;
-    const h = table.getBoundingClientRect().height;
-    setZoom(z * Math.min(el.clientWidth / w, el.clientHeight / h) * 0.98);
+    if (!el?.querySelector("table")) return;
+    setZoom(fitZoom(el, zoomRef.current));
     el.scrollLeft = 0;
     el.scrollTop = 0;
   }, [setZoom]);
