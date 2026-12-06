@@ -105,7 +105,7 @@ export function CharacterStats({
         {pairs.length > 0 && (
           <div>
             <h3>Both sides</h3>
-            <table className="plain">
+            <table className="plain both-sides">
               <tbody>
                 {pairs.map((p) => (
                   <tr key={p.label}>

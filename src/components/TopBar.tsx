@@ -3,6 +3,7 @@ import type { CurrentUser } from "@/lib/auth";
 import { splitTitle, type SectLite } from "@/lib/sects";
 import { SectSwitcher } from "./SectSwitcher";
 import { UnreadBadge } from "./Updates";
+import { TopMenu } from "./TopMenu";
 
 const NO_SECT = "The tables show the sects your characters are in. Create a character (or ask an admin to link one) to see them.";
 
@@ -35,55 +36,55 @@ export function TopBar({
         {main} {rest && <span>{rest}</span>}
       </Link>
       {user && (
-        <nav>
-          {tables ? (
-            <>
-              <Link href={`/s/${tables.slug}`} title={sect ? undefined : `Relations table of ${tables.name}`}>
-                Relations
-              </Link>
-              <Link href={`/s/${tables.slug}/sects`} title={sect ? undefined : `What ${tables.name} think of the sects`}>
-                Sect views
-              </Link>
-              <Link href={`/s/${tables.slug}/cross`} title={sect ? undefined : `${tables.name} and the other sects`}>
-                Cross-sect
-              </Link>
-              <Link href={`/s/${tables.slug}/stats`} title={sect ? undefined : `Stats of ${tables.name}`}>
-                Stats
-              </Link>
-            </>
-          ) : (
-            <>
-              <Link href="/me" className="nav-off" title={NO_SECT}>
-                Relations
-              </Link>
-              <Link href="/me" className="nav-off" title={NO_SECT}>
-                Sect views
-              </Link>
-              <Link href="/me" className="nav-off" title={NO_SECT}>
-                Cross-sect
-              </Link>
-              <Link href="/me" className="nav-off" title={NO_SECT}>
-                Stats
-              </Link>
-            </>
-          )}
-          <Link href="/me">My characters</Link>
-          <Link prefetch={false} href="/updates" title="Changes to what others wrote about your characters">
-            Updates
-            <UnreadBadge count={unread} at={Date.now()} />
-          </Link>
-          {isAnyAdmin && <Link href="/admin">Admin</Link>}
-        </nav>
-      )}
-      {user && sects.length > 1 && <SectSwitcher sects={sects} current={tables?.slug} />}
-      {user && (
-        <div className="who">
-          {user.avatarUrl && <img className="avatar" src={user.avatarUrl} alt="" />}
-          <span>{user.displayName}</span>
-          <form action="/api/auth/logout" method="post">
-            <button type="submit">Log out</button>
-          </form>
-        </div>
+        <TopMenu badge={<UnreadBadge count={unread} at={Date.now()} />}>
+          <nav>
+            {tables ? (
+              <>
+                <Link href={`/s/${tables.slug}`} title={sect ? undefined : `Relations table of ${tables.name}`}>
+                  Relations
+                </Link>
+                <Link href={`/s/${tables.slug}/sects`} title={sect ? undefined : `What ${tables.name} think of the sects`}>
+                  Sect views
+                </Link>
+                <Link href={`/s/${tables.slug}/cross`} title={sect ? undefined : `${tables.name} and the other sects`}>
+                  Cross-sect
+                </Link>
+                <Link href={`/s/${tables.slug}/stats`} title={sect ? undefined : `Stats of ${tables.name}`}>
+                  Stats
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/me" className="nav-off" title={NO_SECT}>
+                  Relations
+                </Link>
+                <Link href="/me" className="nav-off" title={NO_SECT}>
+                  Sect views
+                </Link>
+                <Link href="/me" className="nav-off" title={NO_SECT}>
+                  Cross-sect
+                </Link>
+                <Link href="/me" className="nav-off" title={NO_SECT}>
+                  Stats
+                </Link>
+              </>
+            )}
+            <Link href="/me">My characters</Link>
+            <Link prefetch={false} href="/updates" title="Changes to what others wrote about your characters">
+              Updates
+              <UnreadBadge count={unread} at={Date.now()} />
+            </Link>
+            {isAnyAdmin && <Link href="/admin">Admin</Link>}
+          </nav>
+          {sects.length > 1 && <SectSwitcher sects={sects} current={tables?.slug} />}
+          <div className="who">
+            {user.avatarUrl && <img className="avatar" src={user.avatarUrl} alt="" />}
+            <span>{user.displayName}</span>
+            <form action="/api/auth/logout" method="post">
+              <button type="submit">Log out</button>
+            </form>
+          </div>
+        </TopMenu>
       )}
     </header>
   );
