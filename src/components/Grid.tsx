@@ -38,6 +38,59 @@ type Props = {
  * horizontal scrollbar is in view instead of below the fold with the page scrolling too. Follows
  * anything above it changing height (folded notes, a tab shown) and the window's size.
  */
+const NAME_LINES = 3; // a name in a header takes at most this many lines
+const NAME_MIN_PX = 11;
+let measureCtx: CanvasRenderingContext2D | null = null;
+const fontsAwaited = new Set<string>(); // a font that never loads is waited for once, not on every render
+
+/**
+ * Names in the row and column headers that don't fit their cell get a smaller font: small enough that no word
+ * has to be split and the name takes at most NAME_LINES lines (down to NAME_MIN_PX; below that it wraps as
+ * before). Names that fit keep their size. Widths come from the CSS, so the table's zoom doesn't matter.
+ */
+function fitHeaderNames(table: HTMLTableElement, onFontLoad: () => void) {
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  const ctx = measureCtx;
+  if (!ctx) return;
+  for (const el of table.querySelectorAll<HTMLElement>("th .cname[data-size]")) {
+    const base = Number(el.dataset.size);
+    const th = el.closest("th")!;
+    const thCss = getComputedStyle(th);
+    const css = getComputedStyle(el);
+    const avail = parseFloat(thCss.maxWidth) - parseFloat(thCss.paddingLeft) - parseFloat(thCss.paddingRight);
+    const font = (px: number) => `${css.fontStyle} ${css.fontWeight} ${px}px ${css.fontFamily}`;
+    if (!(avail > 0)) continue;
+    if (!document.fonts.check(font(base)) && !fontsAwaited.has(font(base))) {
+      fontsAwaited.add(font(base));
+      document.fonts.load(font(base)).then(onFontLoad, onFontLoad);
+      continue;
+    }
+    ctx.font = font(base);
+    const words = (el.dataset.name ?? "").split(/\s+/).filter(Boolean);
+    const widths = words.map((w) => ctx.measureText(w).width);
+    const space = ctx.measureText(" ").width;
+    // width at size px, minus the name's own padding (.2em each side)
+    const room = (px: number) => avail - 0.4 * px - 1;
+    const lines = (px: number) => {
+      const k = px / base;
+      let n = 1;
+      let line = 0;
+      for (const w of widths) {
+        const next = line ? line + space * k + w * k : w * k;
+        if (line && next > room(px)) {
+          n++;
+          line = w * k;
+        } else line = next;
+      }
+      return n;
+    };
+    const fits = (px: number) => Math.max(0, ...widths) * (px / base) <= room(px) && lines(px) <= NAME_LINES;
+    let px = base;
+    while (px > NAME_MIN_PX && !fits(px)) px = Math.max(NAME_MIN_PX, px - 0.5);
+    el.style.fontSize = `${px}px`;
+  }
+}
+
 function useFitToScreen(wrapRef: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -240,6 +293,8 @@ export function Grid(props: Props) {
   useFitToScreen(wrapRef);
   const hoverStyle = useRef<HTMLStyleElement>(null);
   const closeDialog = useCallback(() => setOpen(null), []);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [fontsLoaded, setFontsLoaded] = useState(0);
 
   // accents don't matter, and a name in look-alike letters is also found by its Latin reading
   const needle = normSearch(q);
@@ -255,6 +310,19 @@ export function Grid(props: Props) {
         ? `table.rel [data-c="${CSS.escape(c)}"]{box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}`
         : "";
   };
+
+  // after every render (cheap: one text measurement per name), again once a name's font has loaded,
+  // and when the header widths change between phone and desktop
+  useEffect(() => {
+    if (tableRef.current) fitHeaderNames(tableRef.current, () => setFontsLoaded((n) => n + 1));
+  });
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE);
+    const refit = () => setFontsLoaded((n) => n + 1);
+    mq.addEventListener("change", refit);
+    return () => mq.removeEventListener("change", refit);
+  }, []);
+  void fontsLoaded;
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -319,7 +387,7 @@ export function Grid(props: Props) {
         onMouseOver={onMouseOver}
         onMouseLeave={onMouseOver}
       >
-        <table className="rel">
+        <table className="rel" ref={tableRef}>
           <thead>
             <tr>
               <th className="corner">{kind === "faction" ? "Character → sect" : "Row thinks of column →"}</th>

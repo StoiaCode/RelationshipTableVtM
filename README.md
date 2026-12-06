@@ -12,7 +12,8 @@ think of everyone else, and every month is kept as its own snapshot.
   active characters keep playing and their entries carry over. Past months are read-only for players.
   Retired and dead characters aren't carried over.
 - **Several relationship types per entry** (Romantic *and* Rival), each with its colour. Admins manage the list.
-- **Name styling:** any Google Font, size, bold/italic, text and background colour.
+- **Name styling:** any Google Font, size, bold/italic, text and background colour. In the tables a name that doesn't fit
+  its cell is shown smaller, so no word is split and it takes at most three lines.
 - **Sects.** Every character is in one sect (Camarilla, Anarchs, Sabbat, Independents / Autarks; admins can edit the
   list). Each sect has its own relations table, sect page (views on the sects), history, spreadsheet, flavour title
   and accent colour, at `/s/<sect>`.
