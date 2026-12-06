@@ -101,7 +101,7 @@ export default async function AllStatsPage({ searchParams }: { searchParams: Pro
                 </td>
                 <td>{chars.length}</td>
                 <td>
-                  {cells.possible ? `${pct(cells.filled, cells.possible)} %` : "–"}
+                  {cells.possible ? `${pct(cells.filled, cells.possible)}\u00a0%` : "–"}
                   <div className="small muted">
                     {cells.filled} of {cells.possible}
                   </div>
@@ -205,8 +205,8 @@ export default async function AllStatsPage({ searchParams }: { searchParams: Pro
                         <>
                           <MoodBar mood={mood} legend={false} />
                           <div className="small">
-                            <span className="pos-text">{pct(mood.positive, mood.total)} %</span> ·{" "}
-                            <span className="neg-text">{pct(mood.negative, mood.total)} %</span>{" "}
+                            <span className="pos-text">{pct(mood.positive, mood.total)}&nbsp;%</span> ·{" "}
+                            <span className="neg-text">{pct(mood.negative, mood.total)}&nbsp;%</span>{" "}
                             <span className="muted">of {mood.total}</span>
                           </div>
                         </>
@@ -301,8 +301,8 @@ function MoodLine({ mood }: { mood: ToneTotals }) {
     <>
       <MoodBar mood={mood} legend={false} />
       <div className="small">
-        <span className="pos-text">{pct(mood.positive, mood.total)} % positive</span> ·{" "}
-        <span className="neg-text">{pct(mood.negative, mood.total)} % negative</span> <span className="muted">of {mood.total}</span>
+        <span className="pos-text">{pct(mood.positive, mood.total)}&nbsp;% positive</span> ·{" "}
+        <span className="neg-text">{pct(mood.negative, mood.total)}&nbsp;% negative</span> <span className="muted">of {mood.total}</span>
       </div>
     </>
   );

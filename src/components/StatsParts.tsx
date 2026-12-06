@@ -22,13 +22,13 @@ export function MoodBar({ mood, legend = true }: { mood: ToneTotals; legend?: bo
       {legend && (
         <div className="row small">
           <span>
-            <span className="swatch pos" /> {mood.positive} positive ({pct(mood.positive, mood.total)} %)
+            <span className="swatch pos" /> {mood.positive} positive ({pct(mood.positive, mood.total)}&nbsp;%)
           </span>
           <span>
-            <span className="swatch neu" /> {mood.neutral} only neutral ({pct(mood.neutral, mood.total)} %)
+            <span className="swatch neu" /> {mood.neutral} only neutral ({pct(mood.neutral, mood.total)}&nbsp;%)
           </span>
           <span>
-            <span className="swatch neg" /> {mood.negative} negative ({pct(mood.negative, mood.total)} %)
+            <span className="swatch neg" /> {mood.negative} negative ({pct(mood.negative, mood.total)}&nbsp;%)
           </span>
           <span className="muted">out of {mood.total} relations</span>
         </div>
