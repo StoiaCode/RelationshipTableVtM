@@ -9,8 +9,8 @@ import { normSearch } from "@/lib/search";
 import { contrastText, typesBackground } from "@/lib/colors";
 import { Legend } from "./Legend";
 
-/** `sub`: a small line under the name (cross-sect: the character's sect) */
-export type GridCol = { id: string; name: string; style?: NameStyle; sub?: string; alias?: string };
+/** `sub`: a small line under the name (cross-sect: the character's sect). `ownerId`: only set for the viewer's own characters */
+export type GridCol = { id: string; name: string; style?: NameStyle; sub?: string; alias?: string; ownerId?: string | null };
 type Row = GridRow & { sub?: string };
 
 type Props = {
@@ -305,8 +305,16 @@ export function Grid(props: Props) {
   // accents don't matter, and a name in look-alike letters is also found by its Latin reading
   const needle = normSearch(q);
   const found = (x: { name: string; alias?: string }) => normSearch(`${x.name} ${x.alias ?? ""}`).includes(needle);
-  const shownRows = rows.filter((r) => (!mine || r.ownerId === userId) && (!needle || found(r)));
-  const shownCols = kind !== "faction" && needle && !mine ? cols.filter(found) : cols;
+  // "mine" narrows the columns: what others think of the viewer's characters. Where none of them is a column
+  // (sects, or the cross-sect table about the other sects) it narrows the rows instead.
+  const mineAreCols = kind === "character" || cols.some((c) => c.ownerId === userId);
+  const shownRows = rows.filter((r) => (!mine || mineAreCols || r.ownerId === userId) && (!needle || found(r)));
+  const shownCols =
+    mine && mineAreCols
+      ? cols.filter((c) => c.ownerId === userId)
+      : kind !== "faction" && needle && !mine
+        ? cols.filter(found)
+        : cols;
 
   // highlight the column under the pointer (the row is done in CSS) without re-rendering the table
   const onMouseOver = (e: React.MouseEvent) => {
@@ -349,7 +357,8 @@ export function Grid(props: Props) {
           </div>
           <input placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} />
           <label className="inline">
-            <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only my characters
+            <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{" "}
+            {mineAreCols ? "Only opinions about my characters" : "Only my characters"}
           </label>
           <label className="inline">
             <span className="muted">Highlight</span>

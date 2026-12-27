@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isCurrentMonth, monthLabel, resolveMonth } from "@/lib/months";
-import { getEntries, getParticipants, getRelationTypes, listMonthKeys, nameSelect, toGridRow, withAlias } from "@/lib/data";
+import { getEntries, getParticipants, getRelationTypes, listMonthKeys, nameSelect, toGridRow } from "@/lib/data";
 import { canEditCharacter } from "@/lib/perms";
 import { requireSect } from "@/lib/sects";
 import { Grid } from "@/components/Grid";
@@ -74,7 +74,7 @@ export default async function RelationsPage({
           base={base}
           monthKey={monthKey}
           rows={chars.map(toGridRow(user.id))}
-          cols={chars.map((c) => ({ id: c.id, name: c.name, style: toGridRow(user.id)(c), ...withAlias(c.name) }))}
+          cols={chars.map(toGridRow(user.id)).map((c) => ({ id: c.id, name: c.name, style: c, alias: c.alias, ownerId: c.ownerId }))}
           entries={entries}
           types={types}
           userId={user.id}
