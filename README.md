@@ -10,7 +10,8 @@ think of everyone else, and every month is kept as its own snapshot.
 - **Joining a month** puts a character on both axes of that month's grid automatically.
 - **Monthly tracking.** On the first visit of a new month it is created from the previous one:
   active characters keep playing and their entries carry over. Past months are read-only for players.
-  Retired and dead characters aren't carried over.
+  Retired and dead characters aren't carried over; players set that status themselves on *My characters* (admins on the
+  Admin page). A character who left a month stays out of later ones until they join again.
 - **Several relationship types per entry** (Romantic *and* Rival), each with its colour. Admins manage the list.
 - **Paired types:** types that mean the same from the other side (Sire of / Childe of, Domitor of / Ghoul of) can be
   paired on the Admin page. Family types read "I am ___ them", and the editor says so above the types. When the other

@@ -7,7 +7,7 @@ import { allSects } from "@/lib/sects";
 import { CharacterName } from "@/components/CharacterName";
 import { ParticipationToggle } from "@/components/ParticipationToggle";
 import { StyleEditor } from "@/components/StyleEditor";
-import { addSecondSect, changeSect, createCharacter, leaveSect, setKind } from "@/app/actions";
+import { addSecondSect, changeSect, createCharacter, leaveSect, setKind, setStatus } from "@/app/actions";
 import { ActionForm } from "@/components/ActionForm";
 import { CrossOptInSwitch, HidePlayerSwitch } from "@/components/CrossToggles";
 
@@ -15,6 +15,12 @@ const KINDS = [
   { value: "KINDRED", label: "Kindred" },
   { value: "GHOUL", label: "Ghoul" },
   { value: "MORTAL", label: "Mortal" },
+];
+
+const STATUSES = [
+  { value: "ACTIVE", label: "Active" },
+  { value: "RETIRED", label: "Retired (no longer played)" },
+  { value: "DEAD", label: "Dead" },
 ];
 
 export default async function MyCharactersPage() {
@@ -79,13 +85,14 @@ export default async function MyCharactersPage() {
                       ? " · not playing this month"
                       : ` · playing in ${mine.find((s) => playingIn(s.id))!.name} this month`)}
                 {!active && ` · ${c.status === "DEAD" ? "Deceased" : "Retired"}`}
+                {!active && mine.some((s) => playingIn(s.id)) && ` · in the table until the end of ${monthLabel(key)}`}
               </div>
 
               {/* only what needs doing: a sect to join, a month to join */}
               {mine.length === 0 && <SectPicker id={c.id} sects={others} label="Join sect" />}
               {sitting.map((s) => (
                 <div key={s.id} className="row notice small">
-                  <span>Not playing in {s.name} this month, so not in its table.</span>
+                  <span>Not playing in {s.name} this month, and won&apos;t be in later months until they join again.</span>
                   <span className="spacer" />
                   <ParticipationToggle characterId={c.id} sectId={s.id} monthKey={key} on={false} label="this month" />
                 </div>
@@ -97,8 +104,21 @@ export default async function MyCharactersPage() {
               </div>
 
               <details className="my-char-more">
-                <summary>Kind, sects and month</summary>
+                <summary>Status, kind, sects and month</summary>
                 <div className="stack">
+                  <ActionForm action={setStatus} className="row" key={`status-${c.status}`}>
+                    <span className="muted small more-label">Status</span>
+                    <input type="hidden" name="id" value={c.id} />
+                    <select name="status" defaultValue={c.status} aria-label="Active, retired or dead">
+                      {STATUSES.map((s) => (
+                        <option key={s.value} value={s.value}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="submit">Save</button>
+                  </ActionForm>
+
                   <ActionForm action={setKind} className="row" key={c.kind}>
                     <span className="muted small more-label">Kind</span>
                     <input type="hidden" name="id" value={c.id} />
@@ -115,7 +135,7 @@ export default async function MyCharactersPage() {
                   {mine.map((s) => (
                     <div key={s.id} className="row">
                       <span className="muted small more-label">{s.name}</span>
-                      {active && playingIn(s.id) && (
+                      {playingIn(s.id) && (
                         <ParticipationToggle characterId={c.id} sectId={s.id} monthKey={key} on label="this month" />
                       )}
                       {mine.length > 1 && (
@@ -160,6 +180,13 @@ export default async function MyCharactersPage() {
           );
         })}
       </div>
+      {chars.length > 0 && (
+        <p className="small muted">
+          No longer playing a character? Set their status to retired or dead. They stay in this month&apos;s table, marked as such, and
+          aren&apos;t in the next month&apos;s. Past months keep them. You can set them back to active; once a month has started without
+          them, they join it with empty entries. Leaving a month takes a character out of its table straight away.
+        </p>
+      )}
       {chars.length > 0 && (
         <p className="small muted">
           Changing sect moves the character to the new sect&apos;s table. The old sect still lists them as before and isn&apos;t told they

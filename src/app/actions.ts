@@ -562,6 +562,30 @@ export async function setKind(form: FormData): Promise<ActionResult> {
   return done(`${ch.name} is ${KIND_LABEL[kind]} now`);
 }
 
+type Status = "ACTIVE" | "RETIRED" | "DEAD";
+const STATUS_LABEL: Record<Status, string> = { ACTIVE: "active", RETIRED: "retired", DEAD: "dead" };
+
+function readStatus(v: unknown): Status | null {
+  return v === "ACTIVE" || v === "RETIRED" || v === "DEAD" ? v : null;
+}
+
+/**
+ * Active, retired or dead. Set by the player (or an admin of the character). Months already joined stay as
+ * they are: a retired or dead character is marked there and isn't carried over to the next month.
+ */
+export async function setStatus(form: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const ch = await db.character.findUnique({ where: { id: String(form.get("id") || "") } });
+  const status = readStatus(form.get("status"));
+  if (!ch) return failed("That character doesn't exist any more.");
+  if (!status) return failed("Pick active, retired or dead.");
+  if (!canManageCharacter(user, ch)) return failed("You can't change this character.");
+  if (status === ch.status) return done();
+  await db.character.update({ where: { id: ch.id }, data: { status } });
+  revalidatePath("/", "layout");
+  return done(`${ch.name} is ${STATUS_LABEL[status]} now`);
+}
+
 // ---------- admin: characters (admins of everything, or of the character's sect) ----------
 
 async function adminOfCharacter(user: CurrentUser, characterId: string) {
@@ -598,9 +622,9 @@ export async function adminUpdateCharacter(form: FormData): Promise<ActionResult
   const ch = await adminOfCharacter(user, String(form.get("id") || ""));
   if (!ch) return failed(NOT_YOURS);
   const ownerId = String(form.get("ownerId") || "") || null;
-  const status = String(form.get("status") || "ACTIVE");
+  const status = readStatus(form.get("status") ?? "ACTIVE");
   const kind = readKind(form.get("kind") ?? ch.kind);
-  if (!["ACTIVE", "RETIRED", "DEAD"].includes(status)) return failed("Unknown status.");
+  if (!status) return failed("Unknown status.");
   if (!kind) return failed("Pick Kindred, ghoul or mortal.");
   if (ownerId && !(await db.user.findUnique({ where: { id: ownerId } }))) return failed("That player doesn't exist any more.");
   // a Kindred (or someone becoming one) must fit their player's other Kindred
@@ -610,7 +634,7 @@ export async function adminUpdateCharacter(form: FormData): Promise<ActionResult
   }
   await db.character.update({
     where: { id: ch.id },
-    data: { ownerId, kind, status: status as "ACTIVE" | "RETIRED" | "DEAD" },
+    data: { ownerId, kind, status },
   });
   revalidatePath("/", "layout");
   return done(`Saved ${ch.name}`);
