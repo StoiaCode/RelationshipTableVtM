@@ -23,6 +23,7 @@ import {
   adminDeleteCharacter,
   adminDeleteFaction,
   adminRemoveFromSect,
+  changeSect,
   adminSaveExclusions,
   adminSaveFaction,
   adminCreateRelationType,
@@ -106,6 +107,26 @@ export default async function AdminPage() {
       <button type="submit">Save</button>
     </ActionForm>
   );
+  // `from`: the sect whose list this is, so a ghoul or mortal around two leaves that one
+  const moveForm = (c: Char, from?: string) => (
+    <ActionForm action={changeSect} resetOnSuccess className="row one-line move-sect">
+      <input type="hidden" name="id" value={c.id} />
+      {from && <input type="hidden" name="fromSectId" value={from} />}
+      <select name="sectId" defaultValue="" aria-label={`Move ${c.name} to another sect`} required>
+        <option value="" disabled>
+          move to…
+        </option>
+        {sects
+          .filter((s) => !isCurrentIn(c, s.id))
+          .map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+      </select>
+      <button type="submit">Move</button>
+    </ActionForm>
+  );
   const deleteForm = (c: Char) => (
     <ActionForm action={adminDeleteCharacter} resetOnSuccess className="row one-line">
       <input type="hidden" name="id" value={c.id} />
@@ -139,7 +160,7 @@ export default async function AdminPage() {
       <h2>Characters</h2>
       <p className="small muted">
         Players appear in the owner list after they log in once. Characters whose &quot;Who plays Who&quot; name matches a Discord username are
-        linked automatically on login. Characters who left a sect stay on its list (its players aren&apos;t told); remove them there when
+        linked automatically on login. Moving an active character puts them in the new sect&apos;s table this month. Characters who left a sect stay on its list (its players aren&apos;t told); remove them there when
         you like. Delete removes a character everywhere. Ghouls and mortals can be around two sects at once and are listed under both;
         the sect pairs one player can&apos;t combine only count active Kindred. Retired and dead characters don&apos;t let their player see the sect.
       </p>
@@ -193,7 +214,10 @@ export default async function AdminPage() {
                           {c.playerHint ?? ""}
                           {c.hidePlayer && <span className="kind-tag" title="The player asked not to be shown as playing this character">player hidden</span>}
                         </td>
-                        <td>{ownerForm(c)}</td>
+                        <td>
+                          {ownerForm(c)}
+                          {moveForm(c, s.id)}
+                        </td>
                         <td>{deleteForm(c)}</td>
                       </tr>
                     ))}
@@ -241,7 +265,10 @@ export default async function AdminPage() {
                       <CharacterName c={c} scale={0.7} maxPx={20} />
                     </td>
                     <td className="small muted">{c.playerHint ?? ""}</td>
-                    <td>{ownerForm(c)}</td>
+                    <td>
+                      {ownerForm(c)}
+                      {moveForm(c)}
+                    </td>
                     <td>{deleteForm(c)}</td>
                   </tr>
                 ))}

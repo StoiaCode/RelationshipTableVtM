@@ -26,7 +26,8 @@ think of everyone else, and every month is kept as its own snapshot.
   for the pairs below. Some sects can't be combined by one player (Anarchs + Camarilla by
   default; admins set the pairs).
 - **Changing sect:** the character joins the new sect. The old sect keeps them on its list, frozen, and isn't told;
-  its admins can take them off the list.
+  its admins can take them off the list. Players move their own characters on *My characters*, admins any
+  character of their sects on the Admin page.
 - **Admins** of everything, or of single sects (appointed by admins of everything).
 - **Kindred, ghouls and mortals.** Players set each character's kind on *My characters*; ghouls and mortals get a small
   marker next to their name. Ghouls and mortals can be around two sects at once, with their own entries in each table,

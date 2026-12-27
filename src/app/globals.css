@@ -257,6 +257,7 @@ table.admin-chars td { overflow-wrap: anywhere; }
 .one-line { flex-wrap: nowrap; gap: .5rem; }
 .one-line select[name="ownerId"] { flex: 1; min-width: 0; }
 .one-line input[name="confirm"] { flex: 1; min-width: 0; }
+.move-sect { margin-top: .35rem; }
 
 /* "ghoul" / "mortal" after a character's name. Inherits the name's colour so it reads on any name background. */
 .kind-tag {

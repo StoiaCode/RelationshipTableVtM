@@ -547,8 +547,8 @@ export async function updateCharacter(form: FormData): Promise<ActionResult> {
 }
 
 /**
- * Moves a character to another sect (a ghoul's or mortal's first sect; their second stays). The old sect
- * keeps them on its list, frozen, and is not told. Players move their own characters (Kindred within the
+ * Moves a character to another sect. Of a ghoul's or mortal's two sects, `fromSectId` says which one they
+ * leave (the first if it isn't given); the other stays. The old sect keeps them on its list, frozen, and is not told. Players move their own characters (Kindred within the
  * exclusion rules); admins of the character's sects can too.
  */
 export async function changeSect(form: FormData): Promise<ActionResult> {
@@ -565,7 +565,9 @@ export async function changeSect(form: FormData): Promise<ActionResult> {
         `${ch.ownerId === user.id ? "You have" : "Their player has"} a Kindred in ${clash}, so ${ch.name} can't join ${sect.name}.`,
       );
   }
-  await joinSect(ch.id, sect.id, ch.status === "ACTIVE");
+  const from = String(form.get("fromSectId") || "");
+  if (from && !isCurrentIn(ch, from)) return failed(`${ch.name} isn't in that sect any more. Reload the page.`);
+  await joinSect(ch.id, sect.id, ch.status === "ACTIVE", from && from === ch.secondSectId ? "second" : "first");
   revalidatePath("/", "layout");
   return done(`${ch.name} moved to ${sect.name}`);
 }
