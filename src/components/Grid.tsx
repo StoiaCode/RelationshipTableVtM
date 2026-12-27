@@ -288,6 +288,8 @@ export function Grid(props: Props) {
   const typeById = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
   const editable = useMemo(() => new Set(editableIds), [editableIds]);
   const [q, setQ] = useState("");
+  // whose names the search looks at: the characters written about (columns) or the ones writing (rows)
+  const [searchPick, setSearchPick] = useState<"cols" | "rows">("cols");
   const [mine, setMine] = useState(false);
   const [typeFilter, setTypeFilter] = useState("");
   // phones: the colours and filters fold away behind one button, so the table gets the screen
@@ -308,13 +310,11 @@ export function Grid(props: Props) {
   // "mine" narrows the columns: what others think of the viewer's characters. Where none of them is a column
   // (sects, or the cross-sect table about the other sects) it narrows the rows instead.
   const mineAreCols = kind === "character" || cols.some((c) => c.ownerId === userId);
-  const shownRows = rows.filter((r) => (!mine || mineAreCols || r.ownerId === userId) && (!needle || found(r)));
-  const shownCols =
-    mine && mineAreCols
-      ? cols.filter((c) => c.ownerId === userId)
-      : kind !== "faction" && needle && !mine
-        ? cols.filter(found)
-        : cols;
+  // the search narrows one side only; with "mine" on, that is the side "mine" leaves alone
+  const searchIn = kind === "faction" ? "rows" : mine ? (mineAreCols ? "rows" : "cols") : searchPick;
+  const isMine = (x: { ownerId?: string | null }) => x.ownerId === userId;
+  const shownRows = rows.filter((r) => (!mine || mineAreCols || isMine(r)) && (!needle || searchIn !== "rows" || found(r)));
+  const shownCols = cols.filter((c) => (!mine || !mineAreCols || isMine(c)) && (!needle || searchIn !== "cols" || found(c)));
 
   // highlight the column under the pointer (the row is done in CSS) without re-rendering the table
   const onMouseOver = (e: React.MouseEvent) => {
@@ -355,6 +355,18 @@ export function Grid(props: Props) {
           <div className="grid-legend-phone">
             <Legend types={types} />
           </div>
+          {kind !== "faction" && (
+            <select
+              aria-label="Search in"
+              value={searchIn}
+              disabled={mine}
+              title={mine ? "Set by the checkbox: the search looks through the other characters" : undefined}
+              onChange={(e) => setSearchPick(e.target.value as "cols" | "rows")}
+            >
+              <option value="cols">Opinions about</option>
+              <option value="rows">Opinions by</option>
+            </select>
+          )}
           <input placeholder="Filter by name…" value={q} onChange={(e) => setQ(e.target.value)} />
           <label className="inline">
             <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{" "}
