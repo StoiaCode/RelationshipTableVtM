@@ -451,14 +451,14 @@ export default async function AdminPage() {
             <button type="submit">Pair</button>
           </ActionForm>
 
-          <h2>Question of the month</h2>
+          <h2 id="questions">Question of the month</h2>
           <p className="small muted">
-            Each month asks one of these on the start page, in this order: ones never asked first, then the one asked longest ago. New
-            questions go before the ones that came with the site. The answer is always a character, picked by the player out of
+            Each month asks the next one on this list that hasn&apos;t been asked, on the start page. None left means no question that
+            month. To ask one again, use &ldquo;Ask this month&rdquo;. The answer is always a character, picked by the player out of
             character, so leave out anything that could give away in-game secrets.
           </p>
           <p>
-            {monthLabel(current)}: {question ? <strong>{question}</strong> : "no question, the list is empty."}
+            {monthLabel(current)}: {question ? <strong>{question}</strong> : "no question, there is none left to ask."}
           </p>
           <ul className="question-list">
             {questions.map((q) => (

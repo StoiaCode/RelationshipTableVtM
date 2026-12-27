@@ -78,6 +78,11 @@ export default async function HomePage() {
 
   return (
     <main className="home">
+      {!question && user.isAdmin && (
+        <p className="muted home-empty">
+          No question this month. <Link href="/admin#questions">Add one</Link> and everyone finds it here. Only admins see this note.
+        </p>
+      )}
       {question && (
         <section className="home-question">
           <h1>{question}</h1>
@@ -115,7 +120,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      <div className="home-columns">
+      <div className={question ? "home-columns" : "home-columns first"}>
         <section>
           <h2>How your characters stand</h2>
           {windows.length === 0 ? (

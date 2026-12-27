@@ -10,7 +10,7 @@ import { visibleSects } from "./sects";
 
 export const MAX_QUESTION_LENGTH = 140;
 
-/** All questions in the order they will be asked: never asked first, then the one asked longest ago. */
+/** The admins' questions: the ones still to be asked in the order they will be, then the ones asked, oldest first. */
 export async function questionQueue() {
   const rows = await db.question.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -21,12 +21,12 @@ export async function questionQueue() {
     .sort((a, b) => (a.lastAsked ?? "").localeCompare(b.lastAsked ?? ""));
 }
 
-/** The question of an existing month, picked the first time it is needed. Null when there are no questions. */
+/** The question of an existing month, picked the first time it is needed. Null when none is left to ask. */
 export async function monthQuestion(monthKey: string): Promise<string | null> {
   const read = () => db.month.findUnique({ where: { key: monthKey }, select: { questionText: true } });
   const set = (await read())?.questionText;
   if (set) return set;
-  const next = (await questionQueue())[0];
+  const next = (await questionQueue()).find((q) => !q.lastAsked);
   if (!next) return null;
   // only if still unset, so two first visits at once can't ask two different questions
   await db.month.updateMany({ where: { key: monthKey, questionText: null }, data: { questionId: next.id, questionText: next.text } });

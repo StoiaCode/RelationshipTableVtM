@@ -448,6 +448,10 @@ main.home { padding: clamp(2rem, 6vw, 5rem) clamp(1rem, 4vw, 3rem) 5rem; max-wid
 .home-lead { max-width: 62ch; font-size: 1.05rem; margin: 0 0 2.5rem; }
 .home-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: 3rem clamp(2.5rem, 6vw, 6rem); margin-top: clamp(4rem, 9vw, 8rem); }
 
+.home-columns.first { margin-top: 0; }
+.home-empty { margin: 0 0 2.5rem; }
+h2#questions { scroll-margin-top: 5rem; }
+
 .wall-box { margin-top: 2.25rem; }
 .wall-search { width: min(16rem, 100%); margin-bottom: 1rem; }
 .wall { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.5rem; }

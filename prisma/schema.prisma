@@ -199,7 +199,7 @@ model Month {
   answers        QuestionAnswer[]
 }
 
-/// Questions of the month. Never-asked ones come first, by sortOrder; then the one asked longest ago.
+/// Questions of the month, written by the admins. Each is asked once, oldest first; an admin can ask one again.
 model Question {
   id        String   @id @default(cuid())
   text      String

@@ -438,7 +438,7 @@ export async function adminSaveQuestion(form: FormData): Promise<ActionResult> {
   if (id) {
     const { count } = await db.question.updateMany({ where: { id }, data: { text } });
     if (!count) return failed("That question doesn't exist any more.");
-  } else await db.question.create({ data: { text } }); // sortOrder 0: asked before the default ones
+  } else await db.question.create({ data: { text } });
   revalidatePath("/", "layout");
   return done(id ? "Question saved" : "Question added");
 }
