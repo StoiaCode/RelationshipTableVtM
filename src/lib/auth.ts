@@ -97,7 +97,7 @@ export async function autoClaimCharacters(userId: string, names: string[]) {
   if (!wanted.length) return;
   const unowned = await db.character.findMany({
     where: { ownerId: null, playerHint: { not: null } },
-    select: { id: true, playerHint: true, sectId: true, kind: true },
+    select: { id: true, playerHint: true, sectId: true, kind: true, status: true },
   });
   const matches = unowned.filter((c) => {
     const hint = key(c.playerHint!);
@@ -108,7 +108,7 @@ export async function autoClaimCharacters(userId: string, names: string[]) {
   });
   for (const c of matches) {
     // never give a player Kindred in two sects that exclude each other; an admin can sort it out
-    if (c.kind === "KINDRED" && c.sectId && (await exclusionConflict(userId, c.sectId))) continue;
+    if (c.kind === "KINDRED" && c.status === "ACTIVE" && c.sectId && (await exclusionConflict(userId, c.sectId))) continue;
     await db.character.update({ where: { id: c.id }, data: { ownerId: userId } });
   }
 }

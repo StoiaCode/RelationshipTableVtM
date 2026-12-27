@@ -5,7 +5,7 @@ import { SectSwitcher } from "./SectSwitcher";
 import { UnreadBadge } from "./Updates";
 import { TopMenu } from "./TopMenu";
 
-const NO_SECT = "The tables show the sects your characters are in. Create a character (or ask an admin to link one) to see them.";
+const NO_SECT = "The tables show the sects your active characters are in. Create a character (or ask an admin to link one) to see them.";
 
 /**
  * The bar at the top. Inside a sect it shows that sect's flavour title and its pages;

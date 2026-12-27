@@ -12,14 +12,14 @@ export async function allSects(): Promise<SectLite[]> {
 
 /**
  * Sects a user may see: every sect for admins of everything; otherwise the sects they administer
- * plus the sects their characters are in right now (both sects of a ghoul or mortal). A character
- * who left a sect doesn't keep its player looking into the old one.
+ * plus the sects their active characters are in right now (both sects of a ghoul or mortal). A character
+ * who left a sect, or is retired or dead, doesn't keep its player looking into it.
  */
 export async function visibleSects(user: CurrentUser): Promise<SectLite[]> {
   const sects = await allSects();
   if (user.isAdmin) return sects;
   const own = await db.character.findMany({
-    where: { ownerId: user.id, sectId: { not: null } },
+    where: { ownerId: user.id, status: "ACTIVE", sectId: { not: null } },
     select: { sectId: true, secondSectId: true },
   });
   const ids = new Set([...user.adminSectIds, ...own.flatMap(currentSectIds)]);
@@ -37,8 +37,8 @@ export async function requireSect(user: CurrentUser, slug: string): Promise<Sect
 export async function homeSect(user: CurrentUser): Promise<SectLite | null> {
   const visible = await visibleSects(user);
   const mine = await db.character.findFirst({
-    where: { ownerId: user.id, sectId: { not: null } },
-    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+    where: { ownerId: user.id, status: "ACTIVE", sectId: { not: null } },
+    orderBy: { createdAt: "asc" },
     select: { sectId: true },
   });
   return visible.find((s) => s.id === mine?.sectId) ?? visible[0] ?? null;
@@ -46,14 +46,16 @@ export async function homeSect(user: CurrentUser): Promise<SectLite | null> {
 
 /**
  * If giving `userId` a Kindred in `sectId` would put their Kindred in two sects that exclude each other
- * (e.g. Anarchs and Camarilla), returns the name of the sect it clashes with. Only Kindred count:
- * ghouls and mortals can be around any sect, so callers skip this check for them.
+ * (e.g. Anarchs and Camarilla), returns the name of the sect it clashes with. Only active
+ * Kindred count: callers skip this check for ghouls and mortals (they can be around any sect) and for retired
+ * and dead characters (they give no access to their sect), and make it when one becomes active again.
  */
 export async function exclusionConflict(userId: string, sectId: string, ignoreCharacterId?: string): Promise<string | null> {
   const others = await db.character.findMany({
     where: {
       ownerId: userId,
       kind: "KINDRED",
+      status: "ACTIVE",
       sectId: { not: null, notIn: [sectId] },
       ...(ignoreCharacterId ? { id: { not: ignoreCharacterId } } : {}),
     },

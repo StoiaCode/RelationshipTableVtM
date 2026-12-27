@@ -81,12 +81,12 @@ export const involvesSect = (e: CrossRow, sectId: string, byId: Map<string, Cros
 
 /**
  * Cross-sect opinions are only for players who take part: admins of the sect, or players with a
- * character in it that has opted in.
+ * active character in it that has opted in.
  */
 export async function seesCross(user: CurrentUser, sectId: string): Promise<boolean> {
   if (isSectAdmin(user, sectId)) return true;
   const mine = await db.character.findFirst({
-    where: { ownerId: user.id, crossOptIn: true, OR: [{ sectId }, { secondSectId: sectId }] },
+    where: { ownerId: user.id, status: "ACTIVE", crossOptIn: true, OR: [{ sectId }, { secondSectId: sectId }] },
     select: { id: true },
   });
   return !!mine;

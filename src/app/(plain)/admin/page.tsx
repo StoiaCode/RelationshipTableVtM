@@ -135,7 +135,7 @@ export default async function AdminPage() {
         Players appear in the owner list after they log in once. Characters whose &quot;Who plays Who&quot; name matches a Discord username are
         linked automatically on login. Characters who left a sect stay on its list (its players aren&apos;t told); remove them there when
         you like. Delete removes a character everywhere. Ghouls and mortals can be around two sects at once and are listed under both;
-        the sect pairs one player can&apos;t combine only count Kindred.
+        the sect pairs one player can&apos;t combine only count active Kindred. Retired and dead characters don&apos;t let their player see the sect.
       </p>
       <SearchScope
         placeholder="Search by character, player or Discord name"

@@ -103,9 +103,9 @@ export async function saveEntry(input: {
   }
   const before: Content = prev ? { text: prev.text, typeIds: prev.types.map((t) => t.typeId) } : null;
   const after: Content = removing ? null : { text, typeIds };
-  // the player of `to` hears of it, if they can see this table
-  const to = await db.character.findUnique({ where: { id: toId }, select: { ownerId: true, sectId: true, secondSectId: true } });
-  if (to && isCurrentIn(to, sectId))
+  // the player of `to` hears of it, if the character lets them see this table
+  const to = await db.character.findUnique({ where: { id: toId }, select: { ownerId: true, status: true, sectId: true, secondSectId: true } });
+  if (to && to.status === "ACTIVE" && isCurrentIn(to, sectId))
     await noteChange({ kind: "SECT", monthKey, sectId, fromId, toId, recipientId: to.ownerId, writerId: from.ownerId, before, after });
   // a "What?" about it is answered by changing it
   if (!same(before, after)) await closeQueriesOnChange(monthKey, sectId, fromId, toId);
@@ -194,6 +194,7 @@ const crossSelect = {
   sectId: true,
   secondSectId: true,
   crossOptIn: true,
+  status: true,
 } as const;
 
 /** Whether a character plays this month in one of the sects they are in now. */
@@ -255,8 +256,8 @@ export async function saveCrossEntry(input: {
   }
   const beforeC: Content = prev ? { text: prev.text, typeIds: prev.types.map((t) => t.typeId) } : null;
   const afterC: Content = removing ? null : { text, typeIds };
-  // only once `to` can see it: they are in the cross-sect tables themself
-  if ((await crossMonth(monthKey)).active.has(toId))
+  // only once `to` can see it: active, and in the cross-sect tables themself
+  if (to.status === "ACTIVE" && (await crossMonth(monthKey)).active.has(toId))
     await noteChange({ kind: "CROSS", monthKey, sectId: null, fromId, toId, recipientId: to.ownerId, writerId: from.ownerId, before: beforeC, after: afterC });
   // a "What?" about it is answered by changing it
   if (!same(beforeC, afterC)) await closeQueriesOnChange(monthKey, CROSS_SCOPE, fromId, toId);
@@ -430,18 +431,19 @@ function readKind(v: unknown): Kind | null {
 
 /**
  * Why a character can't be (or become) Kindred with this owner, or null if they can: Kindred are in one
- * sect only, and one player's Kindred can't be in two sects that exclude each other.
+ * sect only, and one player's active Kindred can't be in two sects that exclude each other. `ch.status` is the
+ * status they will have.
  */
 async function kindredError(
-  ch: { id: string; name: string; sectId: string | null; secondSectId: string | null },
+  ch: { id: string; name: string; status: Status; sectId: string | null; secondSectId: string | null },
   ownerId: string | null,
   byOwner: boolean,
 ): Promise<string | null> {
   if (ch.secondSectId) return `${ch.name} is around two sects, and Kindred are in one. Leave one of the sects first.`;
-  if (!ownerId || !ch.sectId) return null;
+  if (!ownerId || !ch.sectId || ch.status !== "ACTIVE") return null;
   const clash = await exclusionConflict(ownerId, ch.sectId, ch.id);
   if (!clash) return null;
-  return `${byOwner ? "You have" : "That player has"} a Kindred in ${clash}, so ${ch.name} can't be Kindred here as well.`;
+  return `${byOwner ? "You have" : "That player has"} a Kindred in ${clash}, so ${ch.name} can't be an active Kindred here as well.`;
 }
 
 async function nextSortOrder() {
@@ -493,7 +495,7 @@ export async function changeSect(form: FormData): Promise<ActionResult> {
   if (!ch || !sect) return failed("Character or sect not found.");
   if (isCurrentIn(ch, sect.id)) return done(`${ch.name} is already in ${sect.name}`);
   if (!canManageCharacter(user, ch)) return failed("You can't move this character.");
-  if (ch.kind === "KINDRED" && ch.ownerId) {
+  if (ch.kind === "KINDRED" && ch.status === "ACTIVE" && ch.ownerId) {
     const clash = await exclusionConflict(ch.ownerId, sect.id, ch.id);
     if (clash)
       return failed(
@@ -571,7 +573,8 @@ function readStatus(v: unknown): Status | null {
 
 /**
  * Active, retired or dead. Set by the player (or an admin of the character). Months already joined stay as
- * they are: a retired or dead character is marked there and isn't carried over to the next month.
+ * they are: a retired or dead character is marked there and isn't carried over to the next month. Only active
+ * characters let their player see a sect's tables, and only active Kindred count for the sect pairs.
  */
 export async function setStatus(form: FormData): Promise<ActionResult> {
   const user = await requireUser();
@@ -581,6 +584,11 @@ export async function setStatus(form: FormData): Promise<ActionResult> {
   if (!status) return failed("Pick active, retired or dead.");
   if (!canManageCharacter(user, ch)) return failed("You can't change this character.");
   if (status === ch.status) return done();
+  // coming back: their player may have Kindred elsewhere by now
+  if (status === "ACTIVE" && ch.kind === "KINDRED") {
+    const err = await kindredError({ ...ch, status }, ch.ownerId, ch.ownerId === user.id);
+    if (err) return failed(err);
+  }
   await db.character.update({ where: { id: ch.id }, data: { status } });
   revalidatePath("/", "layout");
   return done(`${ch.name} is ${STATUS_LABEL[status]} now`);
@@ -628,8 +636,8 @@ export async function adminUpdateCharacter(form: FormData): Promise<ActionResult
   if (!kind) return failed("Pick Kindred, ghoul or mortal.");
   if (ownerId && !(await db.user.findUnique({ where: { id: ownerId } }))) return failed("That player doesn't exist any more.");
   // a Kindred (or someone becoming one) must fit their player's other Kindred
-  if (kind === "KINDRED" && (ownerId !== ch.ownerId || ch.kind !== "KINDRED")) {
-    const err = await kindredError(ch, ownerId, false);
+  if (kind === "KINDRED" && (ownerId !== ch.ownerId || ch.kind !== "KINDRED" || (status === "ACTIVE" && ch.status !== "ACTIVE"))) {
+    const err = await kindredError({ ...ch, status }, ownerId, false);
     if (err) return failed(err);
   }
   await db.character.update({

@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
 import { currentSectIds } from "@/lib/perms";
-import { allSects } from "@/lib/sects";
+import { allSects, visibleSects } from "@/lib/sects";
 import { CharacterName } from "@/components/CharacterName";
 import { ParticipationToggle } from "@/components/ParticipationToggle";
 import { StyleEditor } from "@/components/StyleEditor";
@@ -27,15 +27,18 @@ export default async function MyCharactersPage() {
   const user = await requireUser();
   const key = currentMonthKey();
   await ensureMonth(db, key);
-  const [chars, sects, exclusions] = await Promise.all([
+  const [chars, sects, visible, exclusions] = await Promise.all([
     db.character.findMany({
       where: { ownerId: user.id },
       orderBy: [{ status: "asc" }, { name: "asc" }],
       include: { participations: { where: { monthKey: key } } },
     }),
     allSects(),
+    visibleSects(user),
     db.sectExclusion.findMany({ include: { a: true, b: true } }),
   ]);
+  // retired and dead characters don't open their sect's tables, so there may be nothing to link to
+  const canOpen = new Set(visible.map((s) => s.id));
   const sectById = new Map(sects.map((s) => [s.id, s]));
 
   return (
@@ -54,6 +57,7 @@ export default async function MyCharactersPage() {
           const mine = currentSectIds(c)
             .map((id) => sectById.get(id))
             .filter((s) => !!s);
+          const opens = mine.filter((s) => canOpen.has(s.id));
           const others = sects.filter((s) => !mine.some((m) => m.id === s.id));
           const playingIn = (id: string) => c.participations.some((p) => p.sectId === id);
           const active = c.status === "ACTIVE";
@@ -61,15 +65,15 @@ export default async function MyCharactersPage() {
           return (
             <div key={c.id} className="card stack my-char">
               <div className="row my-char-head">
-                {mine[0] ? (
-                  <Link prefetch={false} href={`/s/${mine[0].slug}/c/${c.id}`} className="my-char-name">
+                {opens[0] ? (
+                  <Link prefetch={false} href={`/s/${opens[0].slug}/c/${c.id}`} className="my-char-name">
                     <CharacterName c={c} scale={0.9} maxPx={32} />
                   </Link>
                 ) : (
                   <CharacterName c={c} scale={0.9} maxPx={32} />
                 )}
                 <span className="spacer" />
-                {mine.map((s) => (
+                {opens.map((s) => (
                   <Link key={s.id} prefetch={false} className="btn primary" href={`/s/${s.slug}/c/${c.id}`}>
                     {mine.length > 1 ? `Open in ${s.name}` : "Open"}
                   </Link>
@@ -183,7 +187,8 @@ export default async function MyCharactersPage() {
       {chars.length > 0 && (
         <p className="small muted">
           No longer playing a character? Set their status to retired or dead. They stay in this month&apos;s table, marked as such, and
-          aren&apos;t in the next month&apos;s. Past months keep them. You can set them back to active; once a month has started without
+          aren&apos;t in the next month&apos;s. Past months keep them. You only see the tables of sects you have an active character
+          in, and retired and dead Kindred no longer limit which sects you can have Kindred in. You can set them back to active; once a month has started without
           them, they join it with empty entries. Leaving a month takes a character out of its table straight away.
         </p>
       )}
@@ -242,7 +247,7 @@ export default async function MyCharactersPage() {
                     {x.a.name} and {x.b.name}
                   </span>
                 ))}{" "}
-                at the same time.{" "}
+                at the same time (retired and dead ones don&apos;t count).{" "}
               </>
             )}
             Ghouls and mortals can be around any sect, and a second one later.

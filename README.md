@@ -22,7 +22,8 @@ think of everyone else, and every month is kept as its own snapshot.
 - **Sects.** Every character is in one sect (Camarilla, Anarchs, Sabbat, Independents / Autarks; admins can edit the
   list). Each sect has its own relations table, sect page (views on the sects), history, spreadsheet, flavour title
   and accent colour, at `/s/<sect>`.
-- **You only see sects you have a character in.** Some sects can't be combined by one player (Anarchs + Camarilla by
+- **You only see sects you have an active character in.** Retired and dead characters give no access, and don't count
+  for the pairs below. Some sects can't be combined by one player (Anarchs + Camarilla by
   default; admins set the pairs).
 - **Changing sect:** the character joins the new sect. The old sect keeps them on its list, frozen, and isn't told;
   its admins can take them off the list.
