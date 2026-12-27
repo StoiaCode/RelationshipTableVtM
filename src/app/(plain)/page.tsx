@@ -6,7 +6,7 @@ import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
 import { noticesOf } from "@/lib/notices";
 import { currentSectIds, isSectAdmin } from "@/lib/perms";
 import { answerable, monthQuestion, tally } from "@/lib/questions";
-import { visibleSects } from "@/lib/sects";
+import { playedSectIds, visibleSects } from "@/lib/sects";
 import { characterStats, toneOf } from "@/lib/stats";
 import { titleLine } from "@/lib/titleRules";
 import { mixHex } from "@/lib/colors";
@@ -45,7 +45,7 @@ export default async function HomePage() {
   ]);
   const typeById = new Map(types.map((t) => [t.id, t]));
   const votes = answer ? await tally(key, candidates.map((c) => c.id)) : null;
-  const lastWinners = previous?.questionText ? await winners(previous.key, sects.map((s) => s.id)) : null;
+  const lastWinners = previous?.questionText ? await winners(previous.key, await playedSectIds(user.id)) : null;
 
   // one window per active character and sect
   const sectById = new Map(sects.map((s) => [s.id, s]));
@@ -300,7 +300,7 @@ function petalsOf(
     .sort((a, b) => key(a).localeCompare(key(b)));
 }
 
-/** Who got the most votes in a past month, among the characters of the tables this user can see. */
+/** Who got the most votes in a past month, among the characters of the tables of these sects. */
 async function winners(monthKey: string, sectIds: string[]) {
   const chars = await db.character.findMany({
     where: { participations: { some: { monthKey, sectId: { in: sectIds } } } },

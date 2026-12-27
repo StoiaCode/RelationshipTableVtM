@@ -418,7 +418,7 @@ export async function answerQuestion(
   if (!(await monthQuestion(key))) return { ok: false, error: "There is no question this month." };
   const chars = await answerable(user, key);
   const ch = chars.find((c) => c.id === characterId);
-  if (!ch) return { ok: false, error: "That character isn't in a table you can see this month." };
+  if (!ch) return { ok: false, error: "That character isn't playing this month in a sect of yours." };
   if (ch.ownerId === user.id) return { ok: false, error: "Pick someone else's character." };
   await db.questionAnswer.upsert({
     where: { monthKey_userId: { monthKey: key, userId: user.id } },

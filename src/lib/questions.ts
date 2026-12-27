@@ -1,11 +1,11 @@
 import { db } from "./db";
 import type { CurrentUser } from "./auth";
 import { nameSelect, type CharLite } from "./data";
-import { visibleSects } from "./sects";
+import { playedSectIds } from "./sects";
 
 /**
  * Question of the month: out-of-character fun, one answer per account (not per character). An answer is a
- * character from a table the player can see. Only the number of votes is ever shown, never who voted.
+ * character from the table of a sect they have an active character in; admins get no more than that here. Only the number of votes is ever shown, never who voted.
  */
 
 export const MAX_QUESTION_LENGTH = 140;
@@ -33,11 +33,10 @@ export async function monthQuestion(monthKey: string): Promise<string | null> {
   return (await read())?.questionText ?? null;
 }
 
-/** Active characters in this month's tables of the sects a user can see, the user's own included. */
+/** Active characters in this month's tables of the sects the user plays in, the user's own included. */
 export async function answerable(user: CurrentUser, monthKey: string): Promise<CharLite[]> {
-  const sects = await visibleSects(user);
   return db.character.findMany({
-    where: { status: "ACTIVE", participations: { some: { monthKey, sectId: { in: sects.map((s) => s.id) } } } },
+    where: { status: "ACTIVE", participations: { some: { monthKey, sectId: { in: await playedSectIds(user.id) } } } },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     select: nameSelect,
   });

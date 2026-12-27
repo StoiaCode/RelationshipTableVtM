@@ -62,9 +62,8 @@ think of everyone else, and every month is kept as its own snapshot.
 - **Start page** (`/`): the question of the month, the newest updates (only what they say now), and a rose window for each
   of your active characters: one pane per character in the table, the outer ring for what they think of yours, the inner
   ring for what yours thinks of them, in the relationship colours.
-- **Question of the month:** out-of-character fun. Each account (not each character) picks one character from the tables it
-  can see and can change that until the month ends. Votes show once you have answered, and only for characters you can
-  see; who voted is never shown. Admins of everything write the
+- **Question of the month:** out-of-character fun. Each account (not each character) picks one character from the sects it
+  has an active character in (admins too) and can change that until the month ends. Votes show once you have answered, and only for those characters; who voted is never shown. Admins of everything write the
   questions on the Admin page; each is asked once, in order, and a month without one left has no question.
 - **Monthly titles:** when a month ends, each sect's table hands out titles such as "Biggest Bully of December '26":
   most positive or negative feelings got or given, or a relation type got or given most often. A title needs a

@@ -10,6 +10,15 @@ export async function allSects(): Promise<SectLite[]> {
   return db.faction.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: sectSelect });
 }
 
+/** The sects a user's active characters are in right now (both sects of a ghoul or mortal). */
+export async function playedSectIds(userId: string): Promise<string[]> {
+  const own = await db.character.findMany({
+    where: { ownerId: userId, status: "ACTIVE", sectId: { not: null } },
+    select: { sectId: true, secondSectId: true },
+  });
+  return [...new Set(own.flatMap(currentSectIds))];
+}
+
 /**
  * Sects a user may see: every sect for admins of everything; otherwise the sects they administer
  * plus the sects their active characters are in right now (both sects of a ghoul or mortal). A character
@@ -18,11 +27,7 @@ export async function allSects(): Promise<SectLite[]> {
 export async function visibleSects(user: CurrentUser): Promise<SectLite[]> {
   const sects = await allSects();
   if (user.isAdmin) return sects;
-  const own = await db.character.findMany({
-    where: { ownerId: user.id, status: "ACTIVE", sectId: { not: null } },
-    select: { sectId: true, secondSectId: true },
-  });
-  const ids = new Set([...user.adminSectIds, ...own.flatMap(currentSectIds)]);
+  const ids = new Set([...user.adminSectIds, ...(await playedSectIds(user.id))]);
   return sects.filter((s) => ids.has(s.id));
 }
 
