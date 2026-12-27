@@ -28,16 +28,16 @@ export function TopBar({
 }) {
   const tables = sect ?? fallback ?? null;
   const [main, rest] = sect ? splitTitle(sect.title || sect.name) : ["Philadelphia", "Kindred relations"];
-  const home = sect ? `/s/${sect.slug}` : "/";
   const isAnyAdmin = !!user && (user.isAdmin || user.adminSectIds.length > 0);
   return (
     <header className="topbar">
-      <Link href={home} className="brand">
+      <Link href="/" className="brand" title="Start page">
         {main} {rest && <span>{rest}</span>}
       </Link>
       {user && (
         <TopMenu badge={<UnreadBadge count={unread} at={Date.now()} />}>
           <nav>
+            <Link href="/">Home</Link>
             {tables ? (
               <>
                 <Link href={`/s/${tables.slug}`} title={sect ? undefined : `Relations table of ${tables.name}`}>

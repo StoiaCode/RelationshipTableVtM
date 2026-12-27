@@ -196,6 +196,8 @@ export async function applyMerge(
     await tx.crossEntry.update({ where: { id: e.id }, data: { fromId: swap(e.fromId), toId: swap(e.toId) } });
   await tx.title.updateMany({ where: { id: { in: plan.moveTitleIds } }, data: { characterId: keepId } });
 
+  await tx.questionAnswer.updateMany({ where: { characterId: dropId }, data: { characterId: keepId } });
+
   const parts = await tx.participation.findMany({ where: { characterId: dropId } });
   await tx.participation.createMany({ data: parts.map((p) => ({ ...p, characterId: keepId })), skipDuplicates: true });
   const members = await tx.sectMembership.findMany({ where: { characterId: dropId } });

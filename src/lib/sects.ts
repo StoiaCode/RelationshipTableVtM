@@ -33,7 +33,7 @@ export async function requireSect(user: CurrentUser, slug: string): Promise<Sect
   return sect;
 }
 
-/** Where a user lands: the sect of their first active character, else the first sect they can see. */
+/** The sect the table tabs point at by default: the sect of their first active character, else the first sect they can see. */
 export async function homeSect(user: CurrentUser): Promise<SectLite | null> {
   const visible = await visibleSects(user);
   const mine = await db.character.findFirst({

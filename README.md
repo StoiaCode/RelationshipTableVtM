@@ -59,6 +59,12 @@ think of everyone else, and every month is kept as its own snapshot.
   everything of one character to the other; where both have an entry in the same place, the one edited last stays,
   and entries between the two are dropped. The admin picks the current sect; the other sects count as left. A
   preview shows every collision first. Pairs marked *Not the same* aren't suggested again.
+- **Start page** (`/`): the question of the month, the newest updates (only what they say now), and a rose window for each
+  of your active characters: one pane per character in the table, the outer ring for what they think of yours, the inner
+  ring for what yours thinks of them, in the relationship colours.
+- **Question of the month:** out-of-character fun. Each account (not each character) picks one character from the tables it
+  can see and can change that until the month ends. Votes show once you have answered, and only for characters you can
+  see; who voted is never shown. Admins of everything edit the list on the Admin page; 24 questions come with the site.
 - **Monthly titles:** when a month ends, each sect's table hands out titles such as "Biggest Bully of December '26":
   most positive or negative feelings got or given, or a relation type got or given most often. A title needs a
   count of at least 3; two characters on the same count share it, three or more get nothing. Cross-sect opinions

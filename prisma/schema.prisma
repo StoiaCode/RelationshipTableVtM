@@ -21,6 +21,7 @@ model User {
   characters  Character[]
   sectAdmins  SectAdmin[]
   notices     Notice[]
+  answers     QuestionAnswer[]
 }
 
 model Session {
@@ -93,6 +94,7 @@ model Character {
   titles         Title[]
   notDuplicateA  NotDuplicate[]   @relation("NotDuplicateA")
   notDuplicateB  NotDuplicate[]   @relation("NotDuplicateB")
+  answers        QuestionAnswer[]
 }
 
 /// Whether a relation type counts as a positive or negative feeling on the Stats page.
@@ -190,6 +192,32 @@ model Month {
   titles         Title[]
   // set once the month's titles have been awarded (or the month was skipped)
   titlesAt       DateTime?
+  // the question asked this month, with its wording kept as it was; set on the first visit of the start page
+  questionId     String?
+  question       Question?        @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  questionText   String?
+  answers        QuestionAnswer[]
+}
+
+/// Questions of the month. Never-asked ones come first, by sortOrder; then the one asked longest ago.
+model Question {
+  id        String   @id @default(cuid())
+  text      String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  months    Month[]
+}
+
+/// One answer per account and month: a character. Who answered what is never shown to anyone.
+model QuestionAnswer {
+  monthKey    String
+  month       Month     @relation(fields: [monthKey], references: [key], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@id([monthKey, userId])
 }
 
 model Participation {

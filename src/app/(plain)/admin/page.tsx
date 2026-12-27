@@ -11,9 +11,13 @@ import { ActionForm } from "@/components/ActionForm";
 import { listMonthKeys } from "@/lib/data";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
 import { currentSectIds, isCurrentIn } from "@/lib/perms";
+import { MAX_QUESTION_LENGTH, monthQuestion, questionQueue } from "@/lib/questions";
 import { plainName } from "@/lib/lookalikes";
 import {
   adminAllowLogin,
+  adminAskQuestion,
+  adminDeleteQuestion,
+  adminSaveQuestion,
   adminCreateCharacter,
   adminDisallowLogin,
   adminDeleteCharacter,
@@ -50,6 +54,8 @@ export default async function AdminPage() {
     db.titleRule.findMany(),
     me.isAdmin ? db.allowedLogin.findMany({ orderBy: { createdAt: "asc" } }) : Promise.resolve([]),
   ]);
+  const question = me.isAdmin ? await monthQuestion(current) : null;
+  const questions = me.isAdmin ? await questionQueue() : [];
   const mySects = me.isAdmin ? sects : sects.filter((s) => me.adminSectIds.includes(s.id));
   const months = (await listMonthKeys()).map((key) => ({ key, label: monthLabel(key) }));
   const sectName = new Map(sects.map((s) => [s.id, s.name]));
@@ -443,6 +449,47 @@ export default async function AdminPage() {
               ))}
             </select>
             <button type="submit">Pair</button>
+          </ActionForm>
+
+          <h2>Question of the month</h2>
+          <p className="small muted">
+            Each month asks one of these on the start page, in this order: ones never asked first, then the one asked longest ago. New
+            questions go before the ones that came with the site. The answer is always a character, picked by the player out of
+            character, so leave out anything that could give away in-game secrets.
+          </p>
+          <p>
+            {monthLabel(current)}: {question ? <strong>{question}</strong> : "no question, the list is empty."}
+          </p>
+          <ul className="question-list">
+            {questions.map((q) => (
+              <li key={`${q.id}|${q.text}`} className="row">
+                <ActionForm action={adminSaveQuestion} className="row one-line">
+                  <input type="hidden" name="id" value={q.id} />
+                  <input name="text" defaultValue={q.text} required maxLength={MAX_QUESTION_LENGTH} aria-label="Question" />
+                  <button type="submit">Save</button>
+                </ActionForm>
+                <span className="small muted">{q.lastAsked ? `asked in ${monthLabel(q.lastAsked)}` : "not asked yet"}</span>
+                <ActionForm action={adminAskQuestion}>
+                  <input type="hidden" name="id" value={q.id} />
+                  <button type="submit" title="Works until someone has answered this month's question">
+                    Ask this month
+                  </button>
+                </ActionForm>
+                <ActionForm action={adminDeleteQuestion}>
+                  <input type="hidden" name="id" value={q.id} />
+                  <button type="submit" className="danger">
+                    Delete
+                  </button>
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+          <ActionForm action={adminSaveQuestion} resetOnSuccess className="row card">
+            <strong>New question</strong>
+            <input name="text" placeholder="Who would…?" required maxLength={MAX_QUESTION_LENGTH} size={50} />
+            <button className="primary" type="submit">
+              Add
+            </button>
           </ActionForm>
 
           <h2>Login without the Discord server</h2>

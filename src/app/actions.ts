@@ -9,6 +9,7 @@ import { currentMonthKey, ensureMonth, isCurrentMonth, MONTH_KEY_RE } from "@/li
 import { crossMonth, shareSect } from "@/lib/cross";
 import { markRead, noteChange, same, type Content } from "@/lib/notices";
 import { closeQueriesOnChange, CROSS_SCOPE, isQueryReason } from "@/lib/queries";
+import { answerable, MAX_QUESTION_LENGTH, monthQuestion, tally } from "@/lib/questions";
 import { exclusionConflict, slugify } from "@/lib/sects";
 import { cleanFontName } from "@/lib/fonts";
 import { contrastText, normalizeHex } from "@/lib/colors";
@@ -401,6 +402,68 @@ export async function setParticipation(characterId: string, sectId: string, mont
   }
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+// ---------- question of the month ----------
+
+/** One answer per account; it can be changed until the month ends. Returns the votes, which are shown once you answered. */
+export async function answerQuestion(
+  monthKey: string,
+  characterId: string,
+): Promise<{ ok: true; votes: Record<string, number> } | { ok: false; error: string }> {
+  const user = await requireUser();
+  const key = currentMonthKey();
+  if (monthKey !== key) return { ok: false, error: "A new month has started. Reload the page for its question." };
+  await ensureMonth(db, key);
+  if (!(await monthQuestion(key))) return { ok: false, error: "There is no question this month." };
+  const chars = await answerable(user, key);
+  const ch = chars.find((c) => c.id === characterId);
+  if (!ch) return { ok: false, error: "That character isn't in a table you can see this month." };
+  if (ch.ownerId === user.id) return { ok: false, error: "Pick someone else's character." };
+  await db.questionAnswer.upsert({
+    where: { monthKey_userId: { monthKey: key, userId: user.id } },
+    create: { monthKey: key, userId: user.id, characterId: ch.id },
+    update: { characterId: ch.id },
+  });
+  return { ok: true, votes: await tally(key, chars.map((c) => c.id)) };
+}
+
+const readQuestion = (form: FormData) => String(form.get("text") || "").trim().replace(/\s+/g, " ").slice(0, MAX_QUESTION_LENGTH);
+
+export async function adminSaveQuestion(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const id = String(form.get("id") || "");
+  const text = readQuestion(form);
+  if (!text) return failed("Write the question first.");
+  if (id) {
+    const { count } = await db.question.updateMany({ where: { id }, data: { text } });
+    if (!count) return failed("That question doesn't exist any more.");
+  } else await db.question.create({ data: { text } }); // sortOrder 0: asked before the default ones
+  revalidatePath("/", "layout");
+  return done(id ? "Question saved" : "Question added");
+}
+
+export async function adminDeleteQuestion(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  await db.question.deleteMany({ where: { id: String(form.get("id") || "") } });
+  revalidatePath("/", "layout");
+  return done("Question deleted");
+}
+
+/** Asks this question this month instead, as long as nobody has answered the current one. */
+export async function adminAskQuestion(form: FormData): Promise<ActionResult> {
+  await requireAdmin();
+  const key = currentMonthKey();
+  await ensureMonth(db, key);
+  const q = await db.question.findUnique({ where: { id: String(form.get("id") || "") } });
+  if (!q) return failed("That question doesn't exist any more.");
+  const { count } = await db.month.updateMany({
+    where: { key, answers: { none: {} } },
+    data: { questionId: q.id, questionText: q.text },
+  });
+  if (!count) return failed("Someone has already answered this month's question, so it stays.");
+  revalidatePath("/", "layout");
+  return done("That is this month's question now");
 }
 
 // ---------- characters ----------

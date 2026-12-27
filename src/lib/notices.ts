@@ -62,6 +62,15 @@ export async function noteChange(args: {
   await db.notice.deleteMany({ where: { updatedAt: { lt: new Date(Date.now() - KEEP_DAYS * 24 * 3600 * 1000) } } });
 }
 
+/** The notices a user sees: only about characters that are still theirs, and questions about what those wrote. */
+export const noticesOf = (userId: string) => ({
+  userId,
+  OR: [
+    { kind: { in: ["SECT" as const, "CROSS" as const, "TITLE" as const] }, to: { ownerId: userId } },
+    { kind: "QUERY" as const, from: { ownerId: userId } },
+  ],
+});
+
 export async function unreadCount(userId: string) {
   return db.notice.count({ where: { userId, readAt: null } });
 }

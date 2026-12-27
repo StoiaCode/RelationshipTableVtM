@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { currentMonthKey, ensureMonth, monthLabel } from "@/lib/months";
 import { getRelationTypes, nameSelect, type EntryLite } from "@/lib/data";
 import { visibleSects } from "@/lib/sects";
+import { noticesOf } from "@/lib/notices";
 import { CharacterName } from "@/components/CharacterName";
 import { EntryView } from "@/components/EntryView";
 import { LocalTime, MarkRead } from "@/components/Updates";
@@ -20,15 +21,7 @@ export default async function UpdatesPage() {
   const shownAt = new Date().toISOString(); // before loading: anything changed after this stays unread
   const [notices, types, sects] = await Promise.all([
     db.notice.findMany({
-      // only characters that are still theirs: changes about them, questions about what they wrote
-      where: {
-        userId: user.id,
-        OR: [
-          { kind: { in: ["SECT", "CROSS"] }, to: { ownerId: user.id } },
-          { kind: "QUERY", from: { ownerId: user.id } },
-          { kind: "TITLE", to: { ownerId: user.id } },
-        ],
-      },
+      where: noticesOf(user.id),
       orderBy: { updatedAt: "desc" },
       take: 200,
       include: {
