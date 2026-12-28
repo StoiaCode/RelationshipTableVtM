@@ -36,9 +36,8 @@ export function NameWall({
 
   const shown = useMemo(() => {
     if (!votes) return names.filter((n) => !n.own);
-    // your own characters can't be picked, but you see it when others picked them
+    // your own characters can't be picked, but you see how many votes they got, none included
     return names
-      .filter((n) => !n.own || votes[n.id])
       .map((n, i) => ({ n, i }))
       .sort((a, b) => (votes[b.n.id] ?? 0) - (votes[a.n.id] ?? 0) || a.i - b.i)
       .map(({ n }) => n);
@@ -85,6 +84,9 @@ export function NameWall({
   const needle = normSearch(q);
   return (
     <div className={votes ? "wall-box answered" : "wall-box"}>
+      {!votes && names.some((n) => n.own) && (
+        <p className="small muted">Your own characters can&apos;t be picked; you&apos;ll see their votes once you&apos;ve answered.</p>
+      )}
       {names.length >= SEARCH_FROM && (
         <input type="search" className="wall-search" placeholder="Find a name" aria-label="Find a name" value={q} onChange={(e) => setQ(e.target.value)} />
       )}
