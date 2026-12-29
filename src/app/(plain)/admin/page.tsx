@@ -381,7 +381,7 @@ export default async function AdminPage() {
           </ActionForm>
 
           <h3>Sects one player can&apos;t combine</h3>
-          <p className="small muted">A ticked pair means one player may not have characters in both sects at the same time.</p>
+          <p className="small muted">A ticked pair means one player may not have active Kindred in both sects at the same time. Admins of everything are exempt.</p>
           <ActionForm key={[...excluded].sort().join()} action={adminSaveExclusions} className="stack">
             <div className="chips">
               {sects.flatMap((a, i) =>

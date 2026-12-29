@@ -24,7 +24,7 @@ think of everyone else, and every month is kept as its own snapshot.
   and accent colour, at `/s/<sect>`.
 - **You only see sects you have an active character in.** Retired and dead characters give no access, and don't count
   for the pairs below. Some sects can't be combined by one player (Anarchs + Camarilla by
-  default; admins set the pairs).
+  default; admins set the pairs). Admins of everything are exempt from the pairs.
 - **Changing sect:** the character joins the new sect. The old sect keeps them on its list, frozen, and isn't told;
   its admins can take them off the list. Players move their own characters on *My characters*, admins any
   character of their sects on the Admin page.

@@ -238,7 +238,7 @@ export default async function MyCharactersPage() {
             </label>
           </div>
           <div className="small muted">
-            {exclusions.length > 0 && (
+            {exclusions.length > 0 && !user.isAdmin && (
               <>
                 One player can&apos;t have Kindred in{" "}
                 {exclusions.map((x, i) => (

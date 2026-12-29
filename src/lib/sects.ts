@@ -54,8 +54,11 @@ export async function homeSect(user: CurrentUser): Promise<SectLite | null> {
  * (e.g. Anarchs and Camarilla), returns the name of the sect it clashes with. Only active
  * Kindred count: callers skip this check for ghouls and mortals (they can be around any sect) and for retired
  * and dead characters (they give no access to their sect), and make it when one becomes active again.
+ * Admins of everything are exempt: they see every sect anyway.
  */
 export async function exclusionConflict(userId: string, sectId: string, ignoreCharacterId?: string): Promise<string | null> {
+  const player = await db.user.findUnique({ where: { id: userId }, select: { isAdmin: true } });
+  if (player?.isAdmin) return null;
   const others = await db.character.findMany({
     where: {
       ownerId: userId,
