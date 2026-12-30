@@ -69,7 +69,7 @@ think of everyone else, and every month is kept as its own snapshot.
 - **Link previews (Discord etc.):** a link to the site shows the question of the month and its top three answers over all
   sects. If others tie with third place, it says how many. Per sect, admins of everything can turn on *opinion in link previews*: a link to `/s/<sect>` then shows one opinion
   from its table, a new one each day, without writer or target and with character names and words like "sire" or "prince"
-  blacked out (nicknames aren't recognised). Cross-sect opinions are never used. Previews are readable without a login.
+  blacked out (nicknames aren't recognised; names that are everyday words, like "Way", only with a capital letter or beside the rest of the name). Cross-sect opinions are never used. Previews are readable without a login.
   The image's alt text says the same as the image, with blacked-out words as "[redacted]".
 - **Monthly titles:** when a month ends, each sect's table hands out titles such as "Biggest Bully of December '26":
   most positive or negative feelings got or given, or a relation type got or given most often. A title needs a
