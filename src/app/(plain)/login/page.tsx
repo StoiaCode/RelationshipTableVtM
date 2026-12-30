@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { devLoginEnabled, getCurrentUser } from "@/lib/auth";
-import { DESCRIPTION, homeEmbed, previewTags, sectEmbed, TITLE } from "@/lib/embed";
+import { DESCRIPTION, homeAlt, homeEmbed, previewTags, sectAlt, sectEmbed, TITLE } from "@/lib/embed";
 
 const ERRORS: Record<string, string> = {
   not_member: "Only members of our Discord server can log in.",
@@ -15,8 +15,12 @@ const ERRORS: Record<string, string> = {
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ sect?: string | string[] }> }): Promise<Metadata> {
   const { sect: slug } = await searchParams;
   const sect = typeof slug === "string" ? await sectEmbed(slug) : null;
-  if (sect) return previewTags(`${sect.name} · ${TITLE}`, "Overheard today. Log in to see who thinks what of whom.", `/embed/${sect.slug}?v=${sect.version}`);
-  return previewTags(TITLE, DESCRIPTION, `/embed?v=${(await homeEmbed()).version}`);
+  if (sect) {
+    const text = "Overheard today. Log in to see who thinks what of whom.";
+    return previewTags(`${sect.name} · ${TITLE}`, text, `/embed/${sect.slug}?v=${sect.version}`, sectAlt(sect));
+  }
+  const home = await homeEmbed();
+  return previewTags(TITLE, DESCRIPTION, `/embed?v=${home.version}`, homeAlt(home));
 }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

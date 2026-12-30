@@ -14,8 +14,9 @@ export const DESCRIPTION = "Who thinks what of whom among the Kindred of Philade
 
 export const IMAGE_SIZE = { width: 1200, height: 630 };
 
-export function previewTags(title: string, description: string, image: string): Pick<Metadata, "openGraph" | "twitter"> {
-  const images = [{ url: image, ...IMAGE_SIZE, alt: title }];
+/** `alt` says in words what the image shows. */
+export function previewTags(title: string, description: string, image: string, alt: string): Pick<Metadata, "openGraph" | "twitter"> {
+  const images = [{ url: image, ...IMAGE_SIZE, alt }];
   return {
     openGraph: { type: "website", siteName: TITLE, title, description, url: "/", locale: "en_US", images },
     twitter: { card: "summary_large_image", title, description, images },
@@ -41,6 +42,13 @@ export async function homeEmbed(): Promise<HomeEmbed> {
     .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name))
     .slice(0, 3);
   return { question, top, version: versionOf([question, top]) };
+}
+
+/** The home image in words. */
+export function homeAlt({ question, top }: HomeEmbed): string {
+  if (!question) return `${TITLE}. ${DESCRIPTION}`;
+  const places = top.map((t, i) => `${i + 1}. ${t.name}, ${t.votes === 1 ? "1 vote" : `${t.votes} votes`}`);
+  return `${TITLE}, question of the month: “${question}” ${places.length ? `Top answers: ${places.join("; ")}.` : "Nobody has voted yet."}`;
 }
 
 export type SectEmbed = { slug: string; name: string; accent: string; words: CensoredWord[]; version: string };
@@ -70,4 +78,9 @@ export async function sectEmbed(slug: string): Promise<SectEmbed | null> {
   const words = all.length > MAX_WORDS ? [...all.slice(0, MAX_WORDS), ["…"]] : all;
   const { name, accent } = sect;
   return { slug: sect.slug, name, accent, words, version: versionOf([day, name, accent, words]) };
+}
+
+/** A sect's image in words. Blacked-out words stay hidden here too. */
+export function sectAlt({ name, words }: SectEmbed): string {
+  return `${name}, overheard today: “${words.map((w) => w.map((p) => p ?? "[redacted]").join("")).join(" ")}”`;
 }

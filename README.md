@@ -70,6 +70,7 @@ think of everyone else, and every month is kept as its own snapshot.
   sects. Per sect, admins of everything can turn on *opinion in link previews*: a link to `/s/<sect>` then shows one opinion
   from its table, a new one each day, without writer or target and with character names and words like "sire" or "prince"
   blacked out (nicknames aren't recognised). Cross-sect opinions are never used. Previews are readable without a login.
+  The image's alt text says the same as the image, with blacked-out words as "[redacted]".
 - **Monthly titles:** when a month ends, each sect's table hands out titles such as "Biggest Bully of December '26":
   most positive or negative feelings got or given, or a relation type got or given most often. A title needs a
   count of at least 3; two characters on the same count share it, three or more get nothing. Cross-sect opinions

@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: TITLE, template: `%s · ${TITLE}` },
     description: DESCRIPTION,
     applicationName: TITLE,
-    ...previewTags(TITLE, DESCRIPTION, "/embed"),
+    ...previewTags(TITLE, DESCRIPTION, "/embed", TITLE),
     robots: { index: false, follow: false },
   };
 }
