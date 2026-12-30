@@ -27,7 +27,12 @@ const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 /** Goes into the image's address: Discord keeps an image per address, so a new picture needs a new one. */
 const versionOf = (x: unknown) => hash(JSON.stringify(x)).slice(0, 12);
 
-export type HomeEmbed = { question: string | null; top: { name: string; votes: number }[]; version: string };
+/** `more`: how many others have as many votes as the last of `top`, and were only left out for lack of space. */
+export type HomeEmbed = { question: string | null; top: { name: string; votes: number }[]; more: number; version: string };
+
+export const votesText = (n: number) => (n === 1 ? "1 vote" : `${n} votes`);
+/** "and 4 more with 3 votes", or null if nobody was left out on a tie. */
+export const tieText = ({ top, more }: HomeEmbed) => (more ? `and ${more} more with ${votesText(top[top.length - 1].votes)}` : null);
 
 /** This month's question and its first three answers, over all sects and without saying which. */
 export async function homeEmbed(): Promise<HomeEmbed> {
@@ -36,18 +41,22 @@ export async function homeEmbed(): Promise<HomeEmbed> {
   const rows = question ? await db.questionAnswer.groupBy({ by: ["characterId"], where: { monthKey }, _count: true }) : [];
   const chars = await db.character.findMany({ where: { id: { in: rows.map((r) => r.characterId) } }, select: { id: true, name: true } });
   const nameOf = new Map(chars.map((c) => [c.id, plainName(c.name) ?? c.name]));
-  const top = rows
+  const ranked = rows
     .map((r) => ({ name: nameOf.get(r.characterId) ?? "", votes: r._count }))
     .filter((r) => r.name)
-    .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name))
-    .slice(0, 3);
-  return { question, top, version: versionOf([question, top]) };
+    .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
+  const top = ranked.slice(0, 3);
+  const more = ranked.slice(3).filter((r) => r.votes === top[2].votes).length;
+  return { question, top, more, version: versionOf([question, top, more]) };
 }
 
 /** The home image in words. */
-export function homeAlt({ question, top }: HomeEmbed): string {
+export function homeAlt(e: HomeEmbed): string {
+  const { question, top } = e;
   if (!question) return `${TITLE}. ${DESCRIPTION}`;
-  const places = top.map((t, i) => `${i + 1}. ${t.name}, ${t.votes === 1 ? "1 vote" : `${t.votes} votes`}`);
+  const places = top.map((t, i) => `${i + 1}. ${t.name}, ${votesText(t.votes)}`);
+  const tie = tieText(e);
+  if (tie) places.push(tie);
   return `${TITLE}, question of the month: “${question}” ${places.length ? `Top answers: ${places.join("; ")}.` : "Nobody has voted yet."}`;
 }
 

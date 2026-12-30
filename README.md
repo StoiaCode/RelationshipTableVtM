@@ -67,7 +67,7 @@ think of everyone else, and every month is kept as its own snapshot.
   has an active character in (admins too) and can change that until the month ends. Votes show once you have answered, and only for those characters; who voted is never shown. Admins of everything write the
   questions on the Admin page; each is asked once, in order, and a month without one left has no question.
 - **Link previews (Discord etc.):** a link to the site shows the question of the month and its top three answers over all
-  sects. Per sect, admins of everything can turn on *opinion in link previews*: a link to `/s/<sect>` then shows one opinion
+  sects. If others tie with third place, it says how many. Per sect, admins of everything can turn on *opinion in link previews*: a link to `/s/<sect>` then shows one opinion
   from its table, a new one each day, without writer or target and with character names and words like "sire" or "prince"
   blacked out (nicknames aren't recognised). Cross-sect opinions are never used. Previews are readable without a login.
   The image's alt text says the same as the image, with blacked-out words as "[redacted]".

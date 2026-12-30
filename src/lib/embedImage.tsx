@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { mixHex } from "./colors";
 import { DEFAULT_RELATION_TYPES } from "./defaults";
-import { IMAGE_SIZE, type HomeEmbed, type SectEmbed } from "./embed";
+import { IMAGE_SIZE, tieText, votesText, type HomeEmbed, type SectEmbed } from "./embed";
 
 type Font = { name: string; data: ArrayBuffer; weight: 400 | 700; style: "normal" };
 
@@ -58,8 +58,8 @@ export function homeImage(e: HomeEmbed): Promise<Response> {
     if (!e.question) return siteImage();
     const site = "Kindred of Philadelphia";
     const label = "Question of the month";
-    const votes = (n: number) => (n === 1 ? "1 vote" : `${n} votes`);
-    const cinzel = await googleFont("Cinzel", 700, [site, label, e.question, ...e.top.map((t) => t.name), "123…"].join(""));
+    const tie = tieText(e);
+    const cinzel = await googleFont("Cinzel", 700, [site, label, e.question, ...e.top.map((t) => t.name), tie ?? "", "votes0123456789…"].join(""));
     const heading = cinzel?.name;
     return image(
       <div style={{ ...frame, flexDirection: "column", justifyContent: "space-between" }}>
@@ -76,9 +76,10 @@ export function homeImage(e: HomeEmbed): Promise<Response> {
             <div key={i} style={{ display: "flex", alignItems: "center", fontSize: 38, borderTop: "2px solid #3a2f3c", paddingTop: 12 }}>
               <div style={{ width: 60, fontFamily: heading, color: "#d14a62" }}>{String(i + 1)}</div>
               <div style={{ display: "block", flex: 1, fontFamily: heading, ...oneLine }}>{t.name}</div>
-              <div style={{ marginLeft: 30, fontSize: 30, color: MUTED }}>{votes(t.votes)}</div>
+              <div style={{ marginLeft: 30, fontSize: 30, color: MUTED }}>{votesText(t.votes)}</div>
             </div>
           ))}
+          {tie && <div style={{ paddingLeft: 60, fontSize: 28, color: MUTED }}>{tie}</div>}
         </div>
       </div>,
       [cinzel],
