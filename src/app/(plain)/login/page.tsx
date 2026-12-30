@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { devLoginEnabled, getCurrentUser } from "@/lib/auth";
+import { DESCRIPTION, homeEmbed, previewTags, sectEmbed, TITLE } from "@/lib/embed";
 
 const ERRORS: Record<string, string> = {
   not_member: "Only members of our Discord server can log in.",
@@ -8,6 +10,14 @@ const ERRORS: Record<string, string> = {
   not_configured: "Discord login isn't configured on the server yet.",
   dev: "Pick a name of 2–40 letters or numbers.",
 };
+
+/** `sect` is set by the middleware when a sect's table was opened without a login. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ sect?: string | string[] }> }): Promise<Metadata> {
+  const { sect: slug } = await searchParams;
+  const sect = typeof slug === "string" ? await sectEmbed(slug) : null;
+  if (sect) return previewTags(`${sect.name} · ${TITLE}`, "Overheard today. Log in to see who thinks what of whom.", `/embed/${sect.slug}?v=${sect.version}`);
+  return previewTags(TITLE, DESCRIPTION, `/embed?v=${(await homeEmbed()).version}`);
+}
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await getCurrentUser()) redirect("/");

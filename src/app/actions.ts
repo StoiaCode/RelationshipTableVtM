@@ -881,7 +881,8 @@ export async function adminSaveFaction(form: FormData): Promise<ActionResult> {
   const sortOrder = Math.round(Number(form.get("sortOrder")) || 0);
   if (!name) return failed("Give the sect a name.");
   if (id) {
-    await db.faction.update({ where: { id }, data: { name, title: title || name, accent, sortOrder } });
+    const embedOpinion = form.get("embedOpinion") === "on";
+    await db.faction.update({ where: { id }, data: { name, title: title || name, accent, sortOrder, embedOpinion } });
   } else {
     let slug = slugify(name);
     if (await db.faction.findUnique({ where: { slug } })) slug = `${slug}-${Date.now().toString(36).slice(-4)}`;

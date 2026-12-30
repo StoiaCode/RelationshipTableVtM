@@ -331,7 +331,9 @@ export default async function AdminPage() {
           <h2>Sects</h2>
           <p className="small muted">
             The title is the flavour name shown top left inside the sect (&quot;… of …&quot; is shown in two tones). The colour is the
-            sect&apos;s accent. Deleting a sect deletes its whole table, sect page and history.
+            sect&apos;s accent. Deleting a sect deletes its whole table, sect page and history. With link previews on, a link to the
+            sect&apos;s table on Discord shows one opinion from it, a new one each day, without writer or target and with names
+            blacked out. Anyone can see that picture without logging in.
           </p>
           <table className="plain">
             <thead>
@@ -344,12 +346,15 @@ export default async function AdminPage() {
               {sects.map((f) => (
                 <tr key={f.id}>
                   <td>
-                    <ActionForm key={`${f.name}|${f.title}|${f.accent}|${f.sortOrder}`} action={adminSaveFaction} className="row">
+                    <ActionForm key={`${f.name}|${f.title}|${f.accent}|${f.sortOrder}|${f.embedOpinion}`} action={adminSaveFaction} className="row">
                       <input type="hidden" name="id" value={f.id} />
                       <input name="name" defaultValue={f.name} required size={18} />
                       <input name="title" defaultValue={f.title} placeholder="Title" size={30} />
                       <input type="color" name="accent" defaultValue={f.accent} title="Accent colour" />
                       <input type="number" name="sortOrder" defaultValue={f.sortOrder} style={{ width: "4rem" }} />
+                      <label className="inline small">
+                        <input type="checkbox" name="embedOpinion" defaultChecked={f.embedOpinion} /> opinion in link previews
+                      </label>
                       <button type="submit">Save</button>
                       <Link className="small" href={`/s/${f.slug}`}>
                         /s/{f.slug}

@@ -66,6 +66,10 @@ think of everyone else, and every month is kept as its own snapshot.
 - **Question of the month:** out-of-character fun. Each account (not each character) picks one character from the sects it
   has an active character in (admins too) and can change that until the month ends. Votes show once you have answered, and only for those characters; who voted is never shown. Admins of everything write the
   questions on the Admin page; each is asked once, in order, and a month without one left has no question.
+- **Link previews (Discord etc.):** a link to the site shows the question of the month and its top three answers over all
+  sects. Per sect, admins of everything can turn on *opinion in link previews*: a link to `/s/<sect>` then shows one opinion
+  from its table, a new one each day, without writer or target and with character names and words like "sire" or "prince"
+  blacked out (nicknames aren't recognised). Cross-sect opinions are never used. Previews are readable without a login.
 - **Monthly titles:** when a month ends, each sect's table hands out titles such as "Biggest Bully of December '26":
   most positive or negative feelings got or given, or a relation type got or given most often. A title needs a
   count of at least 3; two characters on the same count share it, three or more get nothing. Cross-sect opinions

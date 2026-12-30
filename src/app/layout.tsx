@@ -3,21 +3,17 @@ import type { Metadata, Viewport } from "next";
 import { appUrl, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { googleFontsHrefs, SCRIPT_FALLBACK_FONTS } from "@/lib/fonts";
+import { DESCRIPTION, previewTags, TITLE } from "@/lib/embed";
 import { Toaster } from "@/components/Toaster";
 
-const TITLE = "Kindred of Philadelphia";
-const DESCRIPTION = "Who thinks what of whom among the Kindred of Philadelphia, month by month.";
-
-// Discord, Slack etc. fetch links without a login, so they only ever see this site-wide preview
-// (plus the image in opengraph-image.tsx). Nothing about individual characters is exposed.
+// Discord, Slack etc. fetch links without a login, so what they show comes from the login page (see lib/embed)
 export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(appUrl()),
     title: { default: TITLE, template: `%s · ${TITLE}` },
     description: DESCRIPTION,
     applicationName: TITLE,
-    openGraph: { type: "website", siteName: TITLE, title: TITLE, description: DESCRIPTION, url: "/", locale: "en_US" },
-    twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
+    ...previewTags(TITLE, DESCRIPTION, "/embed"),
     robots: { index: false, follow: false },
   };
 }

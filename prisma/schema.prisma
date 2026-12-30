@@ -132,6 +132,8 @@ model Faction {
   title     String @default("")
   accent    String @default("#a3243b")
   sortOrder Int    @default(0)
+  // links to the sect's table show an anonymous opinion from it in their preview, readable without a login
+  embedOpinion Boolean @default(false)
 
   entries        FactionEntry[]   @relation("AboutSect")
   pageEntries    FactionEntry[]   @relation("OnSectPage")

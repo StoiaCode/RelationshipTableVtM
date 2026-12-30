@@ -14,6 +14,16 @@ export function currentMonthKey(now = new Date()): string {
   return `${y}-${m}`;
 }
 
+/** Today as YYYY-MM-DD, in the same time zone as the months. */
+export function currentDayKey(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: process.env.MONTH_TIMEZONE || "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 export function monthLabel(key: string): string {
   const [y, m] = key.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleString("en-US", {
