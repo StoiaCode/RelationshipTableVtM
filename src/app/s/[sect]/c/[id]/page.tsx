@@ -346,6 +346,7 @@ export default async function CharacterPage({
                   <div className="entry" key={o.id} id={`x-${o.id}`} data-search={searchText(o.name)}>
                     <div className="who stack">
                       <CharacterName c={o} scale={0.8} maxPx={26} />
+                      {o.secondSectId && <div className="small muted">Also active in {sectName.get(o.secondSectId)}</div>}
                       {editable && inCross && !x!.active.has(o.id) && (
                         <div className="small muted">Not in the tables until they write something themself.</div>
                       )}
@@ -441,15 +442,14 @@ function CrossEntryView({ e, about, typeById }: { e?: EntryLite; about: string; 
   );
 }
 
-/** Characters of other sects, grouped by their sect (or pair of sects), in the sects' order. */
+/** Characters of other sects, grouped by their (first) sect, in the sects' order. */
 function groupBySect<T extends { o: CrossChar }>(items: T[], sectName: Map<string, string>, sectOrder: Map<string, number>) {
-  const groups = new Map<string, { key: string; label: string; rank: number; items: T[] }>();
+  const groups = new Map<string, { key: string; label: string; items: T[] }>();
   for (const it of items) {
-    const ids = [it.o.sectId, it.o.secondSectId].filter((id): id is string => !!id);
-    const key = ids.join("+");
-    const g = groups.get(key) ?? { key, label: sectLabel(it.o, sectName), rank: Math.min(...ids.map((id) => sectOrder.get(id) ?? 99)) * 100 + ids.length, items: [] };
+    const key = it.o.sectId ?? "";
+    const g = groups.get(key) ?? { key, label: sectName.get(key) ?? "No sect", items: [] };
     g.items.push(it);
     groups.set(key, g);
   }
-  return [...groups.values()].sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label));
+  return [...groups.values()].sort((a, b) => (sectOrder.get(a.key) ?? 99) - (sectOrder.get(b.key) ?? 99));
 }
