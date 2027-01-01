@@ -146,7 +146,7 @@ export default async function MyCharactersPage() {
                         <ActionForm action={leaveSect}>
                           <input type="hidden" name="id" value={c.id} />
                           <input type="hidden" name="sectId" value={s.id} />
-                          <button type="submit" title={`Stop being around ${s.name}. ${s.name} keeps them on its list, as before.`}>
+                          <button type="submit" title={`Stop being around ${s.name}. ${s.name} keeps them in its table until the month ends.`}>
                             Leave {s.name}
                           </button>
                         </ActionForm>
@@ -194,8 +194,8 @@ export default async function MyCharactersPage() {
       )}
       {chars.length > 0 && (
         <p className="small muted">
-          Changing sect moves the character to the new sect&apos;s table. The old sect still lists them as before and isn&apos;t told they
-          left; you won&apos;t see that sect any more unless you have another character there. Ghouls and mortals can be around two sects
+          Changing sect moves the character to the new sect&apos;s table. The old sect still shows them until the month ends and isn&apos;t told
+          they left; you won&apos;t see that sect any more unless you have another character there. Ghouls and mortals can be around two sects
           at once, with their own entries in each table; Kindred are in one.
         </p>
       )}

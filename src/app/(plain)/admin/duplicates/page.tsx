@@ -217,7 +217,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
             )}
             <p className="small muted">
               Afterwards A is on the list of {[...allSectsAfter].map((id) => sectName.get(id)).join(", ") || "no sect"}. A sect
-              that isn&apos;t picked as current counts as one they left: their rows there stay, frozen.
+              that isn&apos;t picked as current counts as one they left: their rows there stay, frozen, and don&apos;t carry over into new months.
             </p>
             <div className="row">
               <input name="confirm" placeholder="type MERGE" size={12} autoComplete="off" />

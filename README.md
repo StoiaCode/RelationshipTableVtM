@@ -9,7 +9,7 @@ think of everyone else, and every month is kept as its own snapshot.
 - **You edit only your own characters.** Admins (storytellers) can edit everything, in any month.
 - **Joining a month** puts a character on both axes of that month's grid automatically.
 - **Monthly tracking.** On the first visit of a new month it is created from the previous one:
-  active characters keep playing and their entries carry over. Past months are read-only for players.
+  active characters who are still in the sect keep playing and their entries carry over. Past months are read-only for players.
   Retired and dead characters aren't carried over; players set that status themselves on *My characters* (admins on the
   Admin page). A character who left a month stays out of later ones until they join again.
 - **Several relationship types per entry** (Romantic *and* Rival), each with its colour. Admins manage the list.
@@ -25,7 +25,8 @@ think of everyone else, and every month is kept as its own snapshot.
 - **You only see sects you have an active character in.** Retired and dead characters give no access, and don't count
   for the pairs below. Some sects can't be combined by one player (Anarchs + Camarilla by
   default; admins set the pairs). Admins of everything are exempt from the pairs.
-- **Changing sect:** the character joins the new sect. The old sect keeps them on its list, frozen, and isn't told;
+- **Changing sect:** the character joins the new sect. The old sect keeps them in its table, frozen, until the month ends, and isn't told;
+  they aren't in its later months. Past months stay complete. They also stay on the sect's list on the Admin page;
   its admins can take them off the list. Players move their own characters on *My characters*, admins any
   character of their sects on the Admin page.
 - **Admins** of everything, or of single sects (appointed by admins of everything).

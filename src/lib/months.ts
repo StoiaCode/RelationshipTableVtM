@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { ensureDefaults } from "./defaults";
+import { isCurrentIn } from "./perms";
 import { awardTitles } from "./titles";
 
 export const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -39,9 +40,9 @@ export function isCurrentMonth(key: string) {
 
 /**
  * Makes sure the month exists. A new month starts as a copy of the latest earlier month, sect by sect:
- * every character that was playing in a sect's table and is still active keeps playing there, and their
- * entries carry over so players only change what is different. Characters who left a sect stay in its
- * table (frozen), so the old sect doesn't notice they left.
+ * every character that was playing in a sect's table, is still active and is still in that sect keeps
+ * playing there, and their entries carry over so players only change what is different. Characters who left
+ * a sect stay in its table (frozen) until the month ends, and aren't in the next one.
  */
 export async function ensureMonth(db: PrismaClient, key: string): Promise<void> {
   await createMonth(db, key);
@@ -65,10 +66,14 @@ async function createMonth(db: PrismaClient, key: string): Promise<void> {
         if (!prev) return;
 
         // Each sect's table carries over on its own. "sectId|characterId" of everyone still playing.
-        const parts = await tx.participation.findMany({
-          where: { monthKey: prev.key, character: { status: "ACTIVE" } },
-          select: { sectId: true, characterId: true },
-        });
+        const parts = (
+          await tx.participation.findMany({
+            where: { monthKey: prev.key, character: { status: "ACTIVE" } },
+            select: { sectId: true, characterId: true, character: { select: { sectId: true, secondSectId: true } } },
+          })
+        )
+          .filter((p) => isCurrentIn(p.character, p.sectId))
+          .map(({ sectId, characterId }) => ({ sectId, characterId }));
         if (parts.length === 0) return;
         await tx.participation.createMany({ data: parts.map((p) => ({ monthKey: key, ...p })) });
         const playing = new Set(parts.map((p) => `${p.sectId}|${p.characterId}`));

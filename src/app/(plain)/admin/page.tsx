@@ -160,8 +160,8 @@ export default async function AdminPage() {
       <h2>Characters</h2>
       <p className="small muted">
         Players appear in the owner list after they log in once. Characters whose &quot;Who plays Who&quot; name matches a Discord username are
-        linked automatically on login. Moving an active character puts them in the new sect&apos;s table this month. Characters who left a sect stay on its list (its players aren&apos;t told); remove them there when
-        you like. Delete removes a character everywhere. Ghouls and mortals can be around two sects at once and are listed under both;
+        linked automatically on login. Moving an active character puts them in the new sect&apos;s table this month. Characters who left a sect stay in its table until the month ends (its players
+        aren&apos;t told) and aren&apos;t in later months. They stay on this list; removing them also deletes their entries in past months. Delete removes a character everywhere. Ghouls and mortals can be around two sects at once and are listed under both;
         the sect pairs one player can&apos;t combine only count active Kindred. Retired and dead characters don&apos;t let their player see the sect.
       </p>
       <SearchScope
@@ -234,7 +234,7 @@ export default async function AdminPage() {
                           <ActionForm action={adminRemoveFromSect}>
                             <input type="hidden" name="id" value={c.id} />
                             <input type="hidden" name="sectId" value={s.id} />
-                            <button className="danger" type="submit" title={`Take them off ${s.name}'s list with all their entries there`}>
+                            <button className="danger" type="submit" title={`Take them off ${s.name}'s list with all their entries there, in every month`}>
                               Remove from list
                             </button>
                           </ActionForm>

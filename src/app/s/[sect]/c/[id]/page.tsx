@@ -207,8 +207,8 @@ export default async function CharacterPage({
       <TitleList titles={titles} manage={manageTitles} />
       {left && isSectAdmin(user, sect.id) && (
         <p className="notice small">
-          Admin note: {ch.name} has left for {leftFor || "no sect"}. Players of {sect.name} still see them here as before; their own
-          entries here are frozen. You can take them off this sect&apos;s list on the Admin page.
+          Admin note: {ch.name} has left for {leftFor || "no sect"}. Players of {sect.name} see them in the table until the month they
+          left in ends; their own entries here are frozen. You can take them off this sect&apos;s list on the Admin page.
         </p>
       )}
 
